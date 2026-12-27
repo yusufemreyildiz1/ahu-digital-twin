@@ -4,6 +4,8 @@ An interactive 3D digital twin of an air handling unit (AHU) that runs in the br
 
 > **Note:** This is a personal portfolio project. All data is simulated. It is not connected to any real building or equipment.
 
+**Live demo:** [Digital twin](https://yusufemreyildiz1.github.io/ahu-digital-twin/) · [Building console](https://yusufemreyildiz1.github.io/ahu-digital-twin/building-control.html)
+
 ## What it does
 
 - **Digital twin (`index.html`)**: set the temperature, fan speed and operating mode, and watch the 3D unit respond. The fan spins, the coils light up and the airflow streamers move.
