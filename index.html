@@ -1,0 +1,898 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AHU Digital Twin</title>
+  <style>
+    html, body {
+      margin: 0;
+      height: 100%;
+      overflow: hidden;
+      background: #1a1a1a;
+      font-family: "Segoe UI", system-ui, sans-serif;
+    }
+    canvas { display: block; }
+    #status {
+      position: absolute;
+      left: 50%;
+      bottom: 10px;
+      transform: translateX(-50%);
+      color: #9aa0a8;
+      font-size: 12px;
+      pointer-events: none;
+      z-index: 3;
+    }
+    .label-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+
+    #topbar {
+      position: absolute;
+      top: 10px;
+      left: 300px;
+      right: 300px;
+      z-index: 5;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      pointer-events: none;
+    }
+    .brand {
+      color: #e8eaed;
+      font-size: 13px;
+      letter-spacing: 0.08em;
+      font-weight: 700;
+    }
+    .badge {
+      pointer-events: none;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.12em;
+    }
+    .badge.normal { background: #143d28; color: #3dff9a; }
+    .badge.warn { background: #3d320e; color: #ffd166; }
+    .badge.alarm { background: #4a1212; color: #ff6b6b; box-shadow: 0 0 16px rgba(255, 70, 70, 0.35); }
+    .badge.manual { background: #1e2a40; color: #8ec8ff; }
+    .badge.off { background: #2a2a2e; color: #9aa0a8; }
+
+    .dock {
+      box-sizing: border-box;
+      position: absolute;
+      top: 10px;
+      bottom: 10px;
+      width: 278px;
+      z-index: 5;
+      overflow: auto;
+      padding: 12px;
+      border-radius: 14px;
+      background: linear-gradient(180deg, rgba(18, 20, 24, 0.94), rgba(10, 11, 14, 0.9));
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      color: #e8eaed;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4);
+    }
+    .dock.left { left: 10px; }
+    .dock.right { right: 10px; }
+    .dock h2 {
+      margin: 0 0 10px;
+      font-size: 11px;
+      letter-spacing: 0.16em;
+      opacity: 0.6;
+    }
+    .sec { margin: 0 0 14px; }
+    .sec h3 {
+      margin: 0 0 4px;
+      font-size: 10px;
+      letter-spacing: 0.12em;
+      color: #9aa3ad;
+    }
+    .hint {
+      margin: 0 0 8px;
+      font-size: 10px;
+      line-height: 1.35;
+      color: #7d868f;
+    }
+    .row label[title], .btns button[title] { cursor: help; }
+    .row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin: 6px 0;
+      font-size: 12px;
+    }
+    .row label { opacity: 0.88; }
+    .row .val {
+      font-variant-numeric: tabular-nums;
+      font-weight: 650;
+      min-width: 58px;
+      text-align: right;
+    }
+    .dock input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 4px;
+      border-radius: 99px;
+      background: rgba(255, 255, 255, 0.12);
+      outline: none;
+    }
+    .dock input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 13px;
+      height: 13px;
+      border-radius: 50%;
+      background: #fff;
+      border: 2px solid #7d8794;
+    }
+    .dock input[type="range"]:disabled {
+      opacity: 0.38;
+      pointer-events: none;
+    }
+    .btns { display: flex; gap: 6px; flex-wrap: wrap; }
+    .btns button, .ack {
+      border: 0;
+      border-radius: 8px;
+      padding: 7px 10px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      color: #d7dde4;
+      background: #2a3038;
+    }
+    .btns button.on { background: #1f6f4a; color: #e8fff3; }
+    .btns button.stop.on { background: #8a1f1f; }
+    .btns button.warn { background: #5a4310; }
+    .metric {
+      display: flex;
+      justify-content: space-between;
+      padding: 5px 0;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+      font-size: 12px;
+    }
+    .metric b { font-variant-numeric: tabular-nums; font-weight: 650; }
+    .muted { opacity: 0.55; font-size: 11px; }
+
+    .valve-panel {
+      pointer-events: auto;
+      width: 92px;
+      padding: 6px 7px 7px;
+      border-radius: 9px;
+      background: linear-gradient(180deg, rgba(22, 24, 28, 0.92), rgba(12, 13, 16, 0.88));
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4);
+      backdrop-filter: blur(10px);
+      color: #f2f4f7;
+      user-select: none;
+    }
+    .valve-panel.hot { box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(255, 122, 40, 0.18); }
+    .valve-panel.cold { box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(64, 196, 255, 0.18); }
+    .panel-kicker {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 8px;
+      letter-spacing: 0.12em;
+      font-weight: 700;
+      opacity: 0.78;
+      margin-bottom: 3px;
+    }
+    .panel-dot { width: 5px; height: 5px; border-radius: 50%; box-shadow: 0 0 6px currentColor; }
+    .valve-panel.hot .panel-dot { color: #ff7a28; background: #ff7a28; }
+    .valve-panel.cold .panel-dot { color: #3ec8ff; background: #3ec8ff; }
+    .wedge { display: block; width: 100%; height: 28px; }
+    .wedge-track { fill: rgba(255, 255, 255, 0.1); }
+    .valve-panel.hot .wedge-fill { fill: url(#hotGrad); }
+    .valve-panel.cold .wedge-fill { fill: url(#coldGrad); }
+    .panel-value {
+      margin: 2px 0 5px;
+      font-variant-numeric: tabular-nums;
+      font-size: 14px;
+      font-weight: 650;
+      letter-spacing: -0.03em;
+      line-height: 1;
+    }
+    .panel-value span { margin-left: 1px; font-size: 9px; opacity: 0.55; font-weight: 600; }
+    .valve-panel input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 3px;
+      border-radius: 99px;
+      background: rgba(255, 255, 255, 0.12);
+      outline: none;
+      cursor: pointer;
+    }
+    .valve-panel input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #fff;
+      border: 2px solid #888;
+    }
+    .valve-panel.hot input[type="range"]::-webkit-slider-thumb { border-color: #ff7a28; }
+    .valve-panel.cold input[type="range"]::-webkit-slider-thumb { border-color: #3ec8ff; }
+    .valve-panel.locked { opacity: 0.5; }
+    .valve-panel.locked input { pointer-events: none; }
+
+    @media (max-width: 900px) {
+      #topbar { left: 12px; right: 12px; }
+      .dock { top: 45%; width: calc(50% - 15px); }
+      .metric { flex-wrap: wrap; }
+      #status { display: none; }
+    }
+  </style>
+
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <div id="topbar">
+    <div class="brand">AHU-01 · DIGITAL TWIN</div>
+    <div id="statusBadge" class="badge normal">NORMAL</div>
+  </div>
+
+  <aside class="dock left">
+    <h2>KOMUT · SETPOINT</h2>
+
+    <div class="sec">
+      <h3 title="Fanı çalıştırır veya durdurur. Hız, kanala giden hava miktarını belirler.">FAN</h3>
+      <p class="hint">Fanı aç/kapa. Hız arttıkça debi ve animasyon hızlanır.</p>
+      <div class="btns">
+        <button id="fanStart" type="button" title="Fanı çalıştırır.">START</button>
+        <button id="fanStop" class="stop" type="button" title="Fanı durdurur. Hava kesilince kumaşlar düşer.">STOP</button>
+      </div>
+      <div class="row"><label title="Fan motor hızı (VFD). Hava debisini belirler.">Hız VFD</label><span class="val" id="fanSpeedVal">72%</span></div>
+      <input id="fanSpeed" type="range" min="0" max="100" step="1" value="72" title="Fan motor hızı. Hava debisini belirler." />
+    </div>
+
+    <div class="sec">
+      <h3 title="Otomatik: vanalar setpoint’e göre hesaplanır. El: operatör sürer.">MOD</h3>
+      <p class="hint">Otomatikte vanalar kilitli; El’de sen ayarlarsın. Release tekrar Oto’ya döner.</p>
+      <div class="btns">
+        <button data-mode="auto" type="button" title="Vanalar üfleme SP’ye göre otomatik hesaplanır.">OTOMATİK</button>
+        <button data-mode="manual" type="button" title="Vanaları elle sür. Rozet MANUEL olur.">EL / MANUEL</button>
+        <button data-mode="off" type="button" title="Fan ve vanalar kapanır.">KAPALI</button>
+      </div>
+      <div class="btns" style="margin-top:6px">
+        <button data-season="winter" type="button" title="Dış hava kış senaryosu (soğuk).">KIŞ</button>
+        <button data-season="summer" type="button" title="Dış hava yaz senaryosu (sıcak).">YAZ</button>
+      </div>
+      <div class="btns" style="margin-top:6px">
+        <button data-occ="1" type="button" title="Mahal dolu; iç yük biraz artar.">DOLU</button>
+        <button data-occ="0" type="button" title="Mahal boş; iç yük düşer.">BOŞ</button>
+      </div>
+    </div>
+
+    <div class="sec">
+      <h3 title="Üfleme SP vanaları yönetir. Oda SP sadece konfor referansıdır.">SICAKLIK</h3>
+      <p class="hint">Üfleme SP = kanal hedefi (vanalar bunu tutar). Oda SP = mahal konforu; vanayı doğrudan açmaz.</p>
+      <div class="row"><label title="Kanala üflenen havanın hedef sıcaklığı. Sistem vanaları bunu tutmak için ayarlar.">Üfleme SP</label><span class="val" id="supplySpVal">22.0°C</span></div>
+      <input id="supplySp" type="range" min="14" max="30" step="0.5" value="22" title="Kanala üflenen havanın hedef sıcaklığı. Sistem vanaları bunu tutmak için ayarlar." />
+      <div class="row"><label title="Oda/zon konfor hedefi. Vana hedefi değildir. Gerçek oda sıcaklığıyla karşılaştırılır.">Oda SP</label><span class="val" id="roomSpVal">23.0°C</span></div>
+      <input id="roomSp" type="range" min="16" max="28" step="0.5" value="23" title="Oda konfor hedefi. Vanaları yönetmez; üfleme SP yönetir." />
+      <div class="row"><label title="Hedef bağıl nem (%RH).">Nem SP</label><span class="val" id="humSpVal">45%</span></div>
+      <input id="humSp" type="range" min="30" max="70" step="1" value="45" title="Hedef bağıl nem (%RH)." />
+    </div>
+
+    <div class="sec">
+      <h3 title="Serpantin su vanaları. Otomatikte kilitli, El’de serbest.">VANALAR</h3>
+      <p class="hint">Otomatikte kilitli: soğuksa ısıtma, sıcaksa soğutma. İkisi birden açılmaz.</p>
+      <div class="row"><label title="Sıcak su serpantinine giden akış. Otomatik modda kilitlidir.">Isıtma vanası</label><span class="val" id="heatVal">78%</span></div>
+      <input id="heatValve" type="range" min="0" max="100" step="0.5" value="78" title="Sıcak su serpantinine giden akış. Otomatik modda kilitlidir." />
+      <div class="row"><label title="Soğuk su serpantinine giden akış. Otomatik modda kilitlidir.">Soğutma vanası</label><span class="val" id="coolVal">15%</span></div>
+      <input id="coolValve" type="range" min="0" max="100" step="0.5" value="15" title="Soğuk su serpantinine giden akış. Otomatik modda kilitlidir." />
+    </div>
+
+    <div class="sec">
+      <h3 title="Mesai saati, el komutunu bırakma ve alarm onayı.">ZAMANLAMA / ÖNCELİK</h3>
+      <p class="hint">RELEASE El’i bırakır, Otomatik’e döner (Priority 16). ACK alarmı onaylar.</p>
+      <p class="muted">Hafta içi 08:00–18:00 · Priority 16</p>
+      <div class="btns">
+        <button id="schedOn" type="button" title="Mesai senaryosunu aç/kapa.">MESAİ</button>
+        <button id="releaseBtn" type="button" title="El komutunu bırak, Otomatik’e dön.">RELEASE</button>
+        <button id="ackBtn" class="ack" type="button" title="Aktif alarmı onayla (acknowledge).">ACK</button>
+      </div>
+    </div>
+  </aside>
+
+  <aside class="dock right">
+    <h2>İZLEME · READ-ONLY</h2>
+    <div class="metric">Üfleme gerçek <b id="mSupply">—</b></div>
+    <div class="metric">Oda / dönüş <b id="mRoom">—</b></div>
+    <div class="metric">Oda SP / sapma <b id="mRoomDev">—</b></div>
+    <div class="metric">Dış hava <b id="mOutside">—</b></div>
+    <div class="metric">Fan durum / hız <b id="mFan">—</b></div>
+    <div class="metric">Fan RPM <b id="mRpm">—</b></div>
+    <div class="metric">VSD arıza <b id="mVsd">YOK</b></div>
+    <div class="metric">Filtre <b id="mFilter">TEMİZ</b></div>
+    <div class="metric">Isıtma su g/ç <b id="mHotW">—</b></div>
+    <div class="metric">Soğutma su g/ç <b id="mCoolW">—</b></div>
+    <div class="metric">Hava debisi <b id="mAir">—</b></div>
+    <div class="metric">Kanal basıncı <b id="mPa">—</b></div>
+    <div class="metric">Nem <b id="mHum">—</b></div>
+    <div class="metric">Anlık güç <b id="mKw">—</b></div>
+    <div class="metric">EUI <b id="mEui">1.70 kWh/m²·yıl</b></div>
+    <div class="metric">Çalışma saati <b id="mHours">—</b></div>
+    <div class="metric">Donma koruması <b id="mFrost">NORMAL</b></div>
+  </aside>
+
+  <div id="status">Yükleniyor…</div>
+
+  <script type="module">
+    import * as THREE from "three";
+    import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+    import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+    import { CSS2DRenderer, CSS2DObject } from "three/addons/renderers/CSS2DRenderer.js";
+
+    const statusEl = document.getElementById("status");
+    const MODEL_URL = "./ahu.glb";
+    const SPIN_NAMES = new Set(["Fan_Cark", "Kasnak_fan", "Kasnak_motor"]);
+    const MAX_SPIN = 8.6;
+    const KP = 8;  // vana % / K
+    const KI = 4;  // vana % / (K·s)
+
+    const twin = {
+      cmd: {
+        fanOn: true,
+        fanSpeed: 72,
+        heatValve: 78,
+        coolValve: 15,
+        damperOA: 45,
+        damperEA: 40,
+        damperMix: 30,
+        supplySp: 22,
+        roomSp: 23,
+        humiditySp: 45,
+        mode: "auto",
+        season: "winter",
+        occupied: true,
+        scheduleOn: true
+      },
+      override: {},
+      integral: 0,
+      mon: {
+        supplyTemp: 21.2,
+        roomTemp: 22.6,
+        returnTemp: 22.3,
+        outsideTemp: 4.0,
+        fanActual: 0,
+        airflow: 0,
+        ductPa: 0,
+        humidity: 43,
+        hotIn: 70,
+        hotOut: 61,
+        coolIn: 7,
+        coolOut: 10,
+        filterDirt: 16,
+        runHours: 1247.2,
+        energyKwh: 0.4,
+        instKw: 0,
+        eui: 1.7
+      },
+      alarm: { frost: false, vsd: false, filter: false, temp: false, acked: false }
+    };
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x1a1a1a);
+
+    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+    camera.position.set(8, 4, 10);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.05;
+    document.body.appendChild(renderer.domElement);
+
+    const labelRenderer = new CSS2DRenderer();
+    labelRenderer.setSize(window.innerWidth, window.innerHeight);
+    labelRenderer.domElement.className = "label-layer";
+    document.body.appendChild(labelRenderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.08;
+
+    scene.add(new THREE.AmbientLight(0xffffff, 0.55));
+    const keyLight = new THREE.DirectionalLight(0xffffff, 1.15);
+    keyLight.position.set(6, 10, 8);
+    scene.add(keyLight);
+    const fillLight = new THREE.DirectionalLight(0xc8d8ff, 0.45);
+    fillLight.position.set(-8, 4, -6);
+    scene.add(fillLight);
+
+    const clock = new THREE.Clock();
+    let mixer = null;
+    const spinningParts = [];
+    const circuits = [];
+    const filterMeshes = [];
+    const _world = new THREE.Vector3();
+
+    function clamp(v, a, b) { return Math.min(b, Math.max(a, v)); }
+    function approach(cur, tgt, step) {
+      if (cur < tgt) return Math.min(tgt, cur + step);
+      return Math.max(tgt, cur - step);
+    }
+    function markOverride(key) {
+      if (twin.cmd.mode === "auto") twin.override[key] = true;
+    }
+
+    function addPulleyMark(obj) {
+      const mark = new THREE.Mesh(
+        new THREE.BoxGeometry(0.28, 2.2, 0.42),
+        new THREE.MeshStandardMaterial({ color: 0xffc107, roughness: 0.35, metalness: 0.15 })
+      );
+      mark.position.set(0.78, 0, 0);
+      obj.add(mark);
+    }
+
+    // Dar ekranda (telefon) 3D sahne üst yarıda, paneller alt yarıda durur.
+    const narrow = window.matchMedia("(max-width: 900px)");
+    const viewHeight = () => (narrow.matches ? Math.round(window.innerHeight * 0.45) : window.innerHeight);
+    const visibleAspect = () => (window.innerWidth - (narrow.matches ? 0 : 600)) / viewHeight();
+    let modelRoot = null;
+    let wasNarrow = narrow.matches;
+
+    function resizeView() {
+      camera.aspect = window.innerWidth / viewHeight();
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, viewHeight());
+      labelRenderer.setSize(window.innerWidth, viewHeight());
+      if (modelRoot && wasNarrow !== narrow.matches) fitCameraToObject(modelRoot);
+      wasNarrow = narrow.matches;
+    }
+
+    function fitCameraToObject(object) {
+      const center = new THREE.Box3().setFromObject(object).getCenter(new THREE.Vector3());
+      object.position.sub(center);
+      object.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(object);
+      const target = box.getCenter(new THREE.Vector3());
+
+      // Kutunun 8 köşesi de görünür alana girecek en kısa kamera mesafesi.
+      const dir = new THREE.Vector3(0.56, 0.22, 0.8).normalize();
+      const right = new THREE.Vector3(0, 1, 0).cross(dir).normalize();
+      const up = new THREE.Vector3().crossVectors(dir, right);
+      const tan = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
+      let distance = 0;
+      for (let i = 0; i < 8; i++) {
+        const corner = new THREE.Vector3(
+          i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z
+        ).sub(target);
+        const need = Math.max(Math.abs(corner.dot(up)) / tan, Math.abs(corner.dot(right)) / (tan * visibleAspect()));
+        distance = Math.max(distance, corner.dot(dir) + need * 1.06);
+      }
+      camera.near = Math.max(distance / 100, 0.01);
+      camera.far = distance * 100;
+      camera.updateProjectionMatrix();
+      camera.position.copy(dir).multiplyScalar(distance).add(target);
+      controls.target.copy(target);
+      controls.update();
+    }
+
+    function createValvePanel(kind, initial) {
+      const isHot = kind === "hot";
+      const el = document.createElement("div");
+      el.className = `valve-panel ${kind}`;
+      const gradId = isHot ? "hotGrad" : "coldGrad";
+      const clipId = isHot ? "hotClip" : "coldClip";
+      el.innerHTML = `
+        <div class="panel-kicker"><span>${isHot ? "SICAK" : "SOĞUK"}</span><i class="panel-dot"></i></div>
+        <svg class="wedge" viewBox="0 0 120 72" aria-hidden="true">
+          <defs>
+            <linearGradient id="${gradId}" x1="0" y1="1" x2="1" y2="0">
+              <stop offset="0%" stop-color="${isHot ? "#ff9f1c" : "#7af0ff"}" />
+              <stop offset="100%" stop-color="${isHot ? "#e63900" : "#1a8cff"}" />
+            </linearGradient>
+            <clipPath id="${clipId}"><rect class="wedge-clip" x="0" y="0" width="0" height="72" /></clipPath>
+          </defs>
+          <path class="wedge-track" d="M6 66 L114 66 L114 10 Z" />
+          <path class="wedge-fill" d="M6 66 L114 66 L114 10 Z" clip-path="url(#${clipId})" />
+        </svg>
+        <div class="panel-value">0.0<span>%</span></div>
+        <input type="range" min="0" max="100" step="0.5" value="${initial}" />
+      `;
+      const slider = el.querySelector("input");
+      slider.addEventListener("pointerdown", (e) => e.stopPropagation());
+      return { el, slider, valueEl: el.querySelector(".panel-value"), clipRect: el.querySelector(".wedge-clip") };
+    }
+
+    function makeClothStrip(color, width, length, segs) {
+      const geo = new THREE.PlaneGeometry(width, length, 2, segs);
+      geo.translate(0, -length / 2, 0);
+      const mat = new THREE.MeshStandardMaterial({
+        color, side: THREE.DoubleSide, transparent: true, opacity: 0.94,
+        roughness: 0.55, metalness: 0.05, emissive: new THREE.Color(color), emissiveIntensity: 0.28
+      });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.userData.base = Float32Array.from(geo.attributes.position.array);
+      mesh.userData.length = length;
+      return mesh;
+    }
+
+    function createShortStreamer(color, phase) {
+      const group = new THREE.Group();
+      const strip = makeClothStrip(color, 0.032, 0.56, 18);
+      strip.userData.phase = phase;
+      group.add(strip);
+      group.add(new THREE.Mesh(
+        new THREE.SphereGeometry(0.012, 8, 8),
+        new THREE.MeshStandardMaterial({ color, roughness: 0.35, metalness: 0.15 })
+      ));
+      group.userData.strips = [strip];
+      return group;
+    }
+
+    function placeTelltalesOnGrille(grille, color) {
+      const box = new THREE.Box3().setFromObject(grille);
+      const streamers = [];
+      const x = box.max.x;
+      for (let col = 0; col < 2; col++) {
+        for (let row = 0; row < 5; row++) {
+          const z = THREE.MathUtils.lerp(box.min.z + 0.08, box.max.z - 0.08, (col + 0.5) / 2);
+          const y = THREE.MathUtils.lerp(box.min.y + 0.06, box.max.y - 0.05, (row + 0.5) / 5);
+          const streamer = createShortStreamer(color, col * 1.1 + row * 0.7);
+          streamer.position.set(x, y, z);
+          scene.add(streamer);
+          streamers.push(streamer);
+        }
+      }
+      return streamers;
+    }
+
+    function waveStrip(mesh, power, time) {
+      const t = clamp(power / 100, 0, 1);
+      const amp = t * 0.04;
+      const freq = 3 + t * 9;
+      const phase = mesh.userData.phase || 0;
+      const pos = mesh.geometry.attributes.position;
+      const base = mesh.userData.base;
+      const len = mesh.userData.length;
+      for (let i = 0; i < pos.count; i++) {
+        const along = clamp(-base[i * 3 + 1] / len, 0, 1);
+        const env = along * along;
+        pos.setXYZ(
+          i,
+          base[i * 3] + Math.sin(time * freq + along * 10 + phase) * amp * env,
+          base[i * 3 + 1],
+          base[i * 3 + 2] + Math.cos(time * freq * 0.65 + along * 6 + phase) * amp * 0.45 * env
+        );
+      }
+      pos.needsUpdate = true;
+      mesh.geometry.computeVertexNormals();
+    }
+
+    function updateStreamer(group, power, time) {
+      group.rotation.z = clamp(power / 100, 0, 1) * Math.PI * 0.5;
+      for (const strip of group.userData.strips) waveStrip(strip, power, time);
+    }
+
+    function setCircuitPower(circuit, value) {
+      circuit.power = clamp(Number(value), 0, 100);
+      circuit.ui.valueEl.firstChild.textContent = circuit.power.toFixed(1);
+      circuit.ui.clipRect.setAttribute("width", String(120 * (circuit.power / 100)));
+      if (circuit.ui.slider.value !== String(circuit.power)) circuit.ui.slider.value = String(circuit.power);
+      if (circuit.coil?.material) circuit.coil.material.emissiveIntensity = 0.08 + circuit.power / 100 * 0.85;
+      if (circuit.valve?.material) circuit.valve.material.emissiveIntensity = 0.12 + circuit.power / 100 * 0.7;
+    }
+
+    function tintMesh(mesh, hex) {
+      if (!mesh?.isMesh || !mesh.material) return;
+      const src = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
+      if (!src?.emissive) return;
+      const mat = src.clone();
+      mat.emissive = new THREE.Color(hex);
+      mat.emissiveIntensity = 0.2;
+      mesh.material = Array.isArray(mesh.material) ? mesh.material.map(() => mat) : mat;
+    }
+
+    function setupCircuit({ kind, valve, coil, grille, power }) {
+      const ui = createValvePanel(kind, power);
+      const label = new CSS2DObject(ui.el);
+      const anchor = new THREE.Object3D();
+      scene.add(anchor);
+      anchor.add(label);
+      const streamers = grille ? placeTelltalesOnGrille(grille, 0xffffff) : [];
+      tintMesh(valve, kind === "hot" ? 0xff6a1a : 0x2aa8ff);
+      tintMesh(coil, kind === "hot" ? 0xff3b00 : 0x0088ff);
+      const circuit = { kind, power, valve, coil, grille, ui, anchor, streamers };
+      ui.slider.addEventListener("input", () => {
+        const v = Number(ui.slider.value);
+        if (kind === "hot") { twin.cmd.heatValve = v; markOverride("heatValve"); }
+        else { twin.cmd.coolValve = v; markOverride("coolValve"); }
+        setCircuitPower(circuit, v);
+        syncCmdUi();
+      });
+      setCircuitPower(circuit, power);
+      circuits.push(circuit);
+    }
+
+    function syncCmdUi() {
+      const c = twin.cmd;
+      document.getElementById("fanStart").classList.toggle("on", c.fanOn);
+      document.getElementById("fanStop").classList.toggle("on", !c.fanOn);
+      document.getElementById("fanSpeed").value = c.fanSpeed;
+      document.getElementById("fanSpeedVal").textContent = `${c.fanSpeed.toFixed(0)}%`;
+      document.getElementById("supplySp").value = c.supplySp;
+      document.getElementById("supplySpVal").textContent = `${c.supplySp.toFixed(1)}°C`;
+      document.getElementById("roomSp").value = c.roomSp;
+      document.getElementById("roomSpVal").textContent = `${c.roomSp.toFixed(1)}°C`;
+      document.getElementById("humSp").value = c.humiditySp;
+      document.getElementById("humSpVal").textContent = `${c.humiditySp.toFixed(0)}%`;
+      document.getElementById("heatValve").value = c.heatValve;
+      document.getElementById("heatVal").textContent = `${c.heatValve.toFixed(0)}%`;
+      document.getElementById("coolValve").value = c.coolValve;
+      document.getElementById("coolVal").textContent = `${c.coolValve.toFixed(0)}%`;
+      const lockValves = c.mode !== "manual";
+      document.getElementById("heatValve").disabled = lockValves;
+      document.getElementById("coolValve").disabled = lockValves;
+      for (const circuit of circuits) {
+        circuit.ui.slider.disabled = lockValves;
+        circuit.ui.el.classList.toggle("locked", lockValves);
+      }
+      document.querySelectorAll("[data-mode]").forEach((b) => b.classList.toggle("on", b.dataset.mode === c.mode));
+      document.querySelectorAll("[data-season]").forEach((b) => b.classList.toggle("on", b.dataset.season === c.season));
+      document.querySelectorAll("[data-occ]").forEach((b) => b.classList.toggle("on", (b.dataset.occ === "1") === c.occupied));
+      document.getElementById("schedOn").classList.toggle("on", c.scheduleOn);
+    }
+
+    function syncMonUi() {
+      const m = twin.mon;
+      const a = twin.alarm;
+      document.getElementById("mSupply").textContent = `${m.supplyTemp.toFixed(1)} °C`;
+      document.getElementById("mRoom").textContent = `${m.roomTemp.toFixed(1)} / ${m.returnTemp.toFixed(1)} °C`;
+      const roomDev = m.roomTemp - twin.cmd.roomSp;
+      document.getElementById("mRoomDev").textContent =
+        `${twin.cmd.roomSp.toFixed(1)} °C · ${roomDev >= 0 ? "+" : ""}${roomDev.toFixed(1)}`;
+      document.getElementById("mOutside").textContent = `${m.outsideTemp.toFixed(1)} °C`;
+      document.getElementById("mFan").textContent = `${twin.cmd.fanOn && m.fanActual > 3 ? "ÇALIŞIYOR" : "DURDU"} · ${m.fanActual.toFixed(0)}%`;
+      document.getElementById("mRpm").textContent = `${(m.fanActual / 100 * 1420).toFixed(0)} rpm`;
+      document.getElementById("mVsd").textContent = a.vsd ? "ARIZA" : "YOK";
+      const dirt = m.filterDirt;
+      document.getElementById("mFilter").textContent = dirt > 75 ? "DEĞİŞTİR" : dirt > 35 ? "KİRLİ" : "TEMİZ";
+      document.getElementById("mHotW").textContent = `${m.hotIn.toFixed(0)} / ${m.hotOut.toFixed(0)} °C`;
+      document.getElementById("mCoolW").textContent = `${m.coolIn.toFixed(0)} / ${m.coolOut.toFixed(0)} °C`;
+      document.getElementById("mAir").textContent = `${m.airflow.toFixed(0)} m³/h`;
+      document.getElementById("mPa").textContent = `${m.ductPa.toFixed(0)} Pa`;
+      document.getElementById("mHum").textContent = `${m.humidity.toFixed(0)} %RH`;
+      document.getElementById("mKw").textContent = `${m.instKw.toFixed(1)} kW`;
+      document.getElementById("mEui").textContent = `${m.eui.toFixed(2)} kWh/m²·yıl`;
+      document.getElementById("mHours").textContent = `${m.runHours.toFixed(1)} h`;
+      document.getElementById("mFrost").textContent = a.frost ? "ALARM" : "NORMAL";
+
+      let level = "normal";
+      let text = "NORMAL / OTO";
+      if (twin.cmd.mode === "off") { level = "off"; text = "KAPALI"; }
+      else if (a.frost || a.vsd || dirt > 80) { level = "alarm"; text = "ALARM"; }
+      else if (twin.cmd.mode === "manual") { level = "manual"; text = "MANUEL"; }
+      else if (a.filter || a.temp || dirt > 35) { level = "warn"; text = "UYARI"; }
+      const badge = document.getElementById("statusBadge");
+      badge.className = `badge ${level}`;
+      badge.textContent = a.acked && level === "alarm" ? "ALARM · ACK" : text;
+    }
+
+    function bindHud() {
+      document.getElementById("fanStart").onclick = () => { twin.cmd.fanOn = true; markOverride("fanOn"); syncCmdUi(); };
+      document.getElementById("fanStop").onclick = () => { twin.cmd.fanOn = false; markOverride("fanOn"); syncCmdUi(); };
+      const map = [
+        ["fanSpeed", "fanSpeed", 1],
+        ["supplySp", "supplySp", 1],
+        ["roomSp", "roomSp", 1],
+        ["humSp", "humiditySp", 1],
+        ["heatValve", "heatValve", 1],
+        ["coolValve", "coolValve", 1]
+      ];
+      for (const [id, key] of map) {
+        document.getElementById(id).addEventListener("input", (e) => {
+          twin.cmd[key] = Number(e.target.value);
+          markOverride(key);
+          syncCmdUi();
+        });
+      }
+      document.querySelectorAll("[data-mode]").forEach((b) => {
+        b.onclick = () => { twin.cmd.mode = b.dataset.mode; syncCmdUi(); };
+      });
+      document.querySelectorAll("[data-season]").forEach((b) => {
+        b.onclick = () => { twin.cmd.season = b.dataset.season; markOverride("season"); syncCmdUi(); };
+      });
+      document.querySelectorAll("[data-occ]").forEach((b) => {
+        b.onclick = () => { twin.cmd.occupied = b.dataset.occ === "1"; markOverride("occupied"); syncCmdUi(); };
+      });
+      document.getElementById("schedOn").onclick = () => { twin.cmd.scheduleOn = !twin.cmd.scheduleOn; syncCmdUi(); };
+      document.getElementById("releaseBtn").onclick = () => {
+        twin.override = {};
+        twin.cmd.mode = "auto";
+        statusEl.textContent = "RELEASE · El bırakıldı, Otomatik (Priority 16)";
+        syncCmdUi();
+      };
+      document.getElementById("ackBtn").onclick = () => { twin.alarm.acked = true; };
+    }
+
+    function stepTwin(dt) {
+      const c = twin.cmd;
+      const m = twin.mon;
+
+      if (c.mode === "off") {
+        c.fanOn = false;
+        c.heatValve = approach(c.heatValve, 0, 40 * dt);
+        c.coolValve = approach(c.coolValve, 0, 40 * dt);
+        c.fanSpeed = approach(c.fanSpeed, 0, 30 * dt);
+      }
+
+      const scheduled = !c.scheduleOn || c.occupied;
+      if (c.mode === "auto") {
+        if (!twin.override.fanOn) c.fanOn = scheduled;
+        if (!twin.override.fanSpeed) c.fanSpeed = approach(c.fanSpeed, scheduled ? (c.occupied ? 75 : 35) : 0, 18 * dt);
+
+        // Split-range: üfleme gerçek ↔ üfleme SP. İki vana birden açılmaz.
+        const err = c.supplySp - m.supplyTemp;
+        // PI: oransal kısım hızlı tepki verir, integral kalıcı sapmayı sıfırlar.
+        // Fan durunca integral birikmesin (anti-windup).
+        if (m.fanActual > 5) twin.integral = clamp(twin.integral + err * KI * dt, -100, 100);
+        else twin.integral = 0;
+        const demand = clamp(err * KP + twin.integral, -100, 100);
+        const heatDemand = Math.max(demand, 0);
+        const coolDemand = Math.max(-demand, 0);
+        // Kilitleme: bir vana tam kapanmadan diğeri açılmaz.
+        c.heatValve = approach(c.heatValve, c.coolValve > 0 ? 0 : heatDemand, 40 * dt);
+        c.coolValve = approach(c.coolValve, c.heatValve > 0 ? 0 : coolDemand, 40 * dt);
+      }
+
+      const targetFan = c.fanOn && !twin.alarm.vsd ? c.fanSpeed : 0;
+      m.fanActual += (targetFan - m.fanActual) * (1 - Math.exp(-dt * 1.6));
+      const fanF = m.fanActual / 100;
+
+      m.outsideTemp += ((c.season === "winter" ? 3.5 : 31.5) - m.outsideTemp) * dt * 0.25;
+      const mix = c.damperOA / 100;
+      const mixed = m.outsideTemp * mix + m.returnTemp * (1 - mix);
+      const heat = (c.heatValve / 100) * 22 * (0.25 + 0.75 * fanF);
+      const cool = (c.coolValve / 100) * 16 * (0.25 + 0.75 * fanF);
+      const supplyTgt = mixed + heat - cool;
+      m.supplyTemp += (supplyTgt - m.supplyTemp) * (1 - Math.exp(-dt * 0.55));
+
+      const occLoad = c.occupied ? 2.2 : 0.3;
+      const roomTgt = m.supplyTemp * 0.52 + m.outsideTemp * 0.12 + (c.roomSp + occLoad * 0.15) * 0.36;
+      m.roomTemp += (roomTgt - m.roomTemp) * (1 - Math.exp(-dt * 0.18));
+      m.returnTemp = m.roomTemp - 0.35;
+
+      m.hotIn = 68 + c.heatValve * 0.08;
+      m.hotOut = m.hotIn - (c.heatValve / 100) * 11 * (0.3 + 0.7 * fanF);
+      m.coolIn = 6.5;
+      m.coolOut = m.coolIn + (c.coolValve / 100) * 6.5 * (0.3 + 0.7 * fanF);
+
+      const damperOpen = (c.damperOA + c.damperEA) / 200;
+      m.airflow = fanF * (0.35 + 0.65 * damperOpen) * 8600;
+      m.ductPa = fanF * fanF * 420 * (1.2 - damperOpen * 0.35);
+      m.humidity += ((c.humiditySp * 0.55 + 38 * 0.45) - m.humidity) * dt * 0.12;
+
+      const fanKw = fanF ** 3 * 3.4;
+      const heatKw = c.heatValve / 100 * 16;
+      const coolKw = c.coolValve / 100 * 12;
+      m.instKw = fanKw + heatKw + coolKw;
+      m.energyKwh += m.instKw * dt / 3600;
+      m.eui = 1.7 * (0.45 + 0.55 * (m.instKw / 18));
+      if (c.fanOn && m.fanActual > 5) m.runHours += dt / 3600;
+      m.filterDirt = clamp(m.filterDirt + fanF * dt * 0.06, 0, 100);
+
+      // Donma: üfleme 5 °C altına inince alarm, 7 °C üstünde normale döner.
+      twin.alarm.frost = c.fanOn && m.supplyTemp < (twin.alarm.frost ? 7 : 5);
+      twin.alarm.filter = m.filterDirt > 35;
+      twin.alarm.temp = Math.abs(m.supplyTemp - c.supplySp) > 3.2;
+      // Alarm bitince onay da sıfırlanır; sonraki alarm yeniden onay ister.
+      if (!twin.alarm.frost && !twin.alarm.vsd && m.filterDirt <= 80) twin.alarm.acked = false;
+
+      for (const mesh of filterMeshes) {
+        if (!mesh.material?.color) continue;
+        const d = m.filterDirt / 100;
+        mesh.material.color.setRGB(0.62 - d * 0.38, 0.6 - d * 0.4, 0.58 - d * 0.32);
+      }
+    }
+
+    bindHud();
+    syncCmdUi();
+
+    const loader = new GLTFLoader();
+    loader.load(
+      MODEL_URL,
+      (gltf) => {
+        const model = gltf.scene;
+        scene.add(model);
+
+        let hotValve = null, coldValve = null, hotCoil = null, coldCoil = null;
+        let hotGrille = null, coldGrille = null;
+
+        model.traverse((obj) => {
+          const n = obj.name || "";
+          if (SPIN_NAMES.has(n)) {
+            obj.userData.spinAngle = 0;
+            obj.userData.bindQuat = obj.quaternion.clone();
+            if (n.startsWith("Kasnak_")) addPulleyMark(obj);
+            spinningParts.push(obj);
+          }
+          if (n.startsWith("Filtre_") && obj.isMesh) {
+            obj.material = obj.material.clone();
+            filterMeshes.push(obj);
+          }
+          if (n.startsWith("Vana_Isitma")) hotValve = obj;
+          if (n.startsWith("Vana_Sogutma")) coldValve = obj;
+          if (n === "Isitma_serpantini") hotGrille = obj;
+          if (n === "Sogutma_serpantini") coldGrille = obj;
+          if (n.includes("serpantini_ic_renk") && !n.includes("Filtre")) {
+            if (n.includes("Sogutma") || n.toLowerCase().includes("sogut")) coldCoil = obj;
+            else hotCoil = obj;
+          }
+        });
+
+        const otherClips = (gltf.animations || []).filter((clip) => (
+          !clip.tracks.some((track) => SPIN_NAMES.has(track.name.split(".")[0]))
+        ));
+        if (otherClips.length) {
+          mixer = new THREE.AnimationMixer(model);
+          otherClips.forEach((clip) => mixer.clipAction(clip).setLoop(THREE.LoopRepeat, Infinity).play());
+        }
+
+        modelRoot = model;
+        resizeView();
+        fitCameraToObject(model);
+        if (hotValve) setupCircuit({ kind: "hot", valve: hotValve, coil: hotCoil, grille: hotCoil || hotGrille, power: twin.cmd.heatValve });
+        if (coldValve) setupCircuit({ kind: "cold", valve: coldValve, coil: coldCoil, grille: coldCoil || coldGrille, power: twin.cmd.coolValve });
+        statusEl.textContent = "AHU-01 hazır · komutlar sol, izleme sağ";
+      },
+      (xhr) => { if (xhr.total) statusEl.textContent = `Yükleniyor… ${Math.round(xhr.loaded / xhr.total * 100)}%`; },
+      (err) => { console.error(err); statusEl.textContent = "ahu.glb yüklenemedi."; }
+    );
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const t = clock.elapsedTime;
+
+      stepTwin(dt);
+      syncCmdUi();
+      syncMonUi();
+
+      if (mixer) mixer.update(dt);
+      const spin = (twin.mon.fanActual / 100) * MAX_SPIN;
+      for (const part of spinningParts) {
+        part.userData.spinAngle += spin * dt;
+        part.quaternion.copy(part.userData.bindQuat);
+        part.rotateY(part.userData.spinAngle);
+      }
+
+      const fanF = twin.mon.fanActual / 100;
+      for (const c of circuits) {
+        const valve = c.kind === "hot" ? twin.cmd.heatValve : twin.cmd.coolValve;
+        setCircuitPower(c, valve);
+        for (const s of c.streamers) updateStreamer(s, valve * fanF, t);
+        if (c.valve) {
+          c.valve.getWorldPosition(_world);
+          const side = c.kind === "hot" ? -0.55 : 0.55;
+          c.anchor.position.set(_world.x + side, _world.y + 0.22, _world.z + 0.22);
+        }
+      }
+
+      controls.update();
+      renderer.render(scene, camera);
+      labelRenderer.render(scene, camera);
+    }
+    animate();
+
+    window.addEventListener("resize", resizeView);
+  </script>
+</body>
+</html>

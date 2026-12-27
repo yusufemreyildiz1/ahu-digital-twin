@@ -1,0 +1,10 @@
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Blender backups
+*.blend[0-9]*
+*.blend@
+
+.vscode/
+.idea/

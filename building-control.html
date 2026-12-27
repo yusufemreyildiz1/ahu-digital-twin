@@ -1,0 +1,1454 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Building Control · Operatör & Mühendislik Konsolu</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+/* ===== TEMA — düz tek renk, gradient yok =====
+   Dark #111827 · Accent #2F6FDE (ana aksan) · Accent-600 #2459B8 · Accent-50 #EAF1FD
+   Ink900 #10181C · Ink600 #47585F · Ink400 #86979C · Line #E4E9EB · Ground #F5F8F9
+   Alarm #D64550 · Fault #E08600 · OK #1F9D6B · Mono: JetBrains Mono */
+:root{
+  --dark:#111827;--accent:#2F6FDE;--accent-600:#2459B8;--accent-700:#1B4590;--accent-50:#EAF1FD;--accent-100:#D3E2FB;
+  --ink-900:#10181C;--ink-700:#2B3B41;--ink-600:#47585F;--ink-500:#667980;--ink-400:#86979C;--ink-300:#A9B6BA;
+  --line:#E4E9EB;--line-soft:#EEF2F3;--ground:#F5F8F9;--surface:#FFFFFF;
+  --alarm:#D64550;--alarm-bg:#FCEDEE;--fault:#E08600;--fault-bg:#FCF3E5;--ok:#1F9D6B;--ok-bg:#EAF6F0;--info:#2F6FDE;
+  --mono:'JetBrains Mono',ui-monospace,monospace;--font:'Inter',system-ui,sans-serif;--r:10px;--r-sm:7px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--font);background:var(--ground);color:var(--ink-900);height:100vh;overflow:hidden;-webkit-font-smoothing:antialiased;font-size:14px}
+button{font-family:inherit;cursor:pointer;border:none;background:none;color:inherit}
+svg{display:block}
+.mono{font-family:var(--mono);letter-spacing:-.01em}
+
+.topbar{height:50px;background:var(--dark);display:flex;align-items:center;gap:16px;padding:0 18px;color:#fff}
+.brand{display:flex;align-items:center;gap:11px}
+.brand .m{width:24px;height:24px;border-radius:6px;background:var(--accent);display:grid;place-items:center}
+.brand .m i{width:9px;height:9px;background:#fff;border-radius:2px}
+.brand b{font-size:14.5px;font-weight:700;letter-spacing:-.01em}
+.brand em{font-style:normal;font-size:11px;color:#9DBBEF;font-weight:500}
+.top-nav{display:flex;gap:2px;margin-left:8px}
+.top-nav a{font-size:13px;color:#AEC0C4;padding:7px 12px;border-radius:7px;font-weight:500;cursor:pointer}
+.top-nav a.on{color:#fff;background:rgba(255,255,255,.09)}
+.top-nav a:hover{color:#fff}
+.topbar .sp{flex:1}
+.top-ic{width:34px;height:34px;border-radius:8px;display:grid;place-items:center;color:#AEC0C4}
+.top-ic:hover{background:rgba(255,255,255,.08);color:#fff}
+.usr{display:flex;align-items:center;gap:9px;font-size:13px;color:#C7D5D8}
+.usr .av{width:28px;height:28px;border-radius:50%;background:var(--accent);display:grid;place-items:center;color:#fff;font-weight:600;font-size:12px}
+
+.statusbar{background:var(--surface);border-bottom:1px solid var(--line);padding:10px 16px;display:flex;align-items:center;gap:14px}
+.sumcells{display:flex;border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.cell{display:flex;align-items:center;gap:9px;padding:8px 14px;border-right:1px solid var(--line-soft);min-width:104px}
+.cell:last-child{border-right:none}
+.cell[data-path]{cursor:pointer}
+.cell .sq{width:9px;height:9px;border-radius:2px;flex:none}
+.cell .k{font-size:11px;color:var(--ink-400);font-weight:600}
+.cell .v{font-size:15px;font-weight:700;font-variant-numeric:tabular-nums}
+.cell.active{background:var(--alarm-bg)} .cell.active .v{color:var(--alarm)}
+.cell.factive{background:var(--fault-bg)} .cell.factive .v{color:var(--fault)}
+.sq.a{background:var(--alarm)}.sq.f{background:var(--fault)}.sq.o{background:var(--ok)}.sq.i{background:var(--info)}
+.grow{flex:1}
+.searchtop{position:relative;width:300px}
+.searchtop input{width:100%;height:38px;border:1px solid var(--line);border-radius:var(--r);background:var(--ground);padding:0 12px 0 36px;font-size:13px;outline:none}
+.searchtop input:focus{border-color:var(--accent);background:#fff;box-shadow:0 0 0 3px rgba(47,111,222,.1)}
+.searchtop svg{position:absolute;left:11px;top:10px;color:var(--ink-400)}
+.tbtn{height:38px;padding:0 14px;border:1px solid var(--line);border-radius:var(--r);font-size:13px;font-weight:600;color:var(--ink-600);display:flex;align-items:center;gap:8px;background:#fff}
+.tbtn:hover{border-color:var(--accent-100);color:var(--accent-600)}
+
+.app{display:grid;grid-template-columns:288px 1fr;height:calc(100vh - 50px - 61px - 41px)}
+.side{border-right:1px solid var(--line);background:var(--surface);display:flex;flex-direction:column;min-height:0}
+.side-h{height:44px;display:flex;align-items:center;gap:8px;padding:0 16px;border-bottom:1px solid var(--line-soft);flex:none}
+.side-h b{font-size:11px;font-weight:700;letter-spacing:.09em;color:var(--ink-400);text-transform:uppercase}
+.side-h .view{margin-left:auto;font-size:12px;color:var(--accent-600);font-weight:600}
+.tree{flex:1;overflow-y:auto;padding:8px;user-select:none}
+.node{user-select:none}
+.row{display:flex;align-items:center;gap:8px;height:34px;padding:0 8px;border-radius:var(--r-sm);color:var(--ink-700);font-weight:500;font-size:13px}
+.row:hover{background:var(--line-soft)}
+.row.sel{background:var(--accent-50);color:var(--accent-700);font-weight:600;box-shadow:inset 2px 0 0 var(--accent)}
+.row .tw{width:14px;height:14px;flex:none;color:var(--ink-400);transition:transform .15s;display:grid;place-items:center}
+.node.open>.row .tw{transform:rotate(90deg)}
+.row .tw.leaf{visibility:hidden}
+.row .ic{width:17px;flex:none;color:var(--ink-400);display:grid;place-items:center}
+.row.sel .ic{color:var(--accent)}
+.row .lb{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1}
+.row .st{width:7px;height:7px;border-radius:50%;flex:none}
+.st.ok{background:var(--ok)}.st.warn{background:var(--fault)}.st.alarm{background:var(--alarm)}
+.children{display:none;margin-left:15px;border-left:1px solid var(--line-soft);padding-left:3px}
+.node.open>.children{display:block}
+
+.main{overflow-y:auto;min-height:0}
+.crumbs{display:flex;align-items:center;gap:6px;padding:12px 26px;font-size:12.5px;color:var(--ink-400);flex-wrap:wrap;position:sticky;top:0;background:var(--ground);z-index:3}
+.crumbs a{color:var(--ink-600);font-weight:500;cursor:pointer}
+.crumbs a:hover{color:var(--accent-600)}
+.crumbs a.here{color:var(--ink-900);font-weight:700;cursor:default}
+.crumbs .sep{color:var(--ink-300)}
+.crumbs .modetag{margin-left:auto;font-size:11px;font-weight:700;letter-spacing:.05em;color:var(--accent-700);background:var(--accent-50);border:1px solid var(--accent-100);padding:3px 9px;border-radius:20px}
+.wrap{padding:4px 26px 40px;max-width:1180px}
+
+/* ---- ORTAK KOMPONENTLER (operatör) ---- */
+.phead{display:flex;align-items:flex-start;gap:16px;margin-bottom:22px}
+.phead .pic{width:46px;height:46px;border-radius:12px;background:var(--accent-50);display:grid;place-items:center;color:var(--accent);flex:none}
+.phead h1{font-size:22px;font-weight:700;letter-spacing:-.02em}
+.phead .ref{font-family:var(--mono);font-size:12px;color:var(--ink-400);margin-top:4px}
+.phead .chips{margin-left:auto;display:flex;gap:8px;align-items:center}
+.pill{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 11px;border-radius:20px;font-size:12px;font-weight:600;border:1px solid var(--line)}
+.pill .d{width:7px;height:7px;border-radius:50%}
+.pill.ok{color:var(--ok);border-color:#CBE8DB;background:var(--ok-bg)}.pill.ok .d{background:var(--ok)}
+.pill.warn{color:var(--fault);border-color:#F1DDBE;background:var(--fault-bg)}.pill.warn .d{background:var(--fault)}
+.pill.alarm{color:var(--alarm);border-color:#F1C7CB;background:var(--alarm-bg)}.pill.alarm .d{background:var(--alarm)}
+.pill.mode{color:var(--accent-700);border-color:var(--accent-100);background:var(--accent-50)}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:26px}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px}
+.kpi .k{font-size:12px;color:var(--ink-400);font-weight:600;margin-bottom:8px}
+.kpi .v{font-size:26px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.kpi .v small{font-size:13px;color:var(--ink-400);font-weight:600;margin-left:3px}
+.kpi .sub{font-size:11.5px;color:var(--ink-400);margin-top:4px;font-weight:500}
+.sect{margin-bottom:26px}
+.sect-h{font-size:11px;font-weight:700;letter-spacing:.08em;color:var(--ink-400);text-transform:uppercase;margin-bottom:12px}
+.sect-h .c{color:var(--ink-300);font-weight:600}
+.rowlist{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.lrow{display:flex;align-items:center;gap:14px;padding:14px 16px;border-bottom:1px solid var(--line-soft);cursor:pointer}
+.lrow:last-child{border-bottom:none}
+.lrow:hover{background:var(--accent-50)}
+.lrow .lic{width:34px;height:34px;border-radius:9px;background:var(--ground);display:grid;place-items:center;color:var(--ink-600);flex:none}
+.lrow:hover .lic{background:#fff;color:var(--accent)}
+.lrow .nm{font-weight:600;font-size:14px}
+.lrow .rf{font-family:var(--mono);font-size:11.5px;color:var(--ink-400);margin-top:2px}
+.lrow .reads{margin-left:auto;display:flex;gap:22px;align-items:center}
+.lrow .rd{text-align:right}.lrow .rd .rl{font-size:10.5px;color:var(--ink-400);font-weight:600}.lrow .rd .rv{font-size:15px;font-weight:700;font-variant-numeric:tabular-nums}
+.lrow .go{color:var(--ink-300)}.lrow:hover .go{color:var(--accent)}
+.grid2{display:grid;grid-template-columns:1fr 340px;gap:18px;align-items:start}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.card-h{padding:14px 18px;border-bottom:1px solid var(--line-soft);font-size:13px;font-weight:700;display:flex;align-items:center;gap:10px}
+.card-h .c{margin-left:auto;font-family:var(--mono);font-size:11px;color:var(--ink-400);font-weight:500}
+.readgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:1px;background:var(--line-soft)}
+.rcell{background:#fff;padding:16px 18px}
+.rcell .rl{font-size:11.5px;color:var(--ink-400);font-weight:600;display:flex;align-items:center;gap:8px}
+.rcell .rl .code{font-family:var(--mono);font-size:10px;background:var(--ground);padding:1px 5px;border-radius:4px;color:var(--ink-400)}
+.rcell .rv{font-size:28px;font-weight:700;letter-spacing:-.02em;margin-top:6px;font-variant-numeric:tabular-nums}
+.rcell .rv small{font-size:14px;color:var(--ink-400);font-weight:600}
+.card-b{padding:18px}
+.field{margin-bottom:20px}.field:last-child{margin-bottom:0}
+.field label{font-size:12px;font-weight:600;color:var(--ink-600);display:flex;align-items:center;gap:8px;margin-bottom:9px}
+.field label .code{font-family:var(--mono);font-size:10px;color:var(--ink-400)}
+.seg{display:flex;border:1px solid var(--line);border-radius:9px;overflow:hidden}
+.seg button{flex:1;height:40px;font-size:13px;font-weight:600;color:var(--ink-600);border-right:1px solid var(--line)}
+.seg button:last-child{border-right:none}
+.seg button:hover{background:var(--line-soft)}
+.seg button.on{background:var(--accent);color:#fff}
+.setrow{display:flex;align-items:center;gap:10px}
+.setval{flex:1;height:42px;border:1px solid var(--line);border-radius:9px;display:flex;align-items:center;justify-content:space-between;padding:0 14px;font-weight:700;background:var(--ground)}
+.setval span{font-size:19px;font-variant-numeric:tabular-nums}.setval em{font-style:normal;font-size:12px;color:var(--ink-400);font-weight:600}
+.stepper{display:flex;border:1px solid var(--line);border-radius:9px;overflow:hidden}
+.stepper button{width:40px;height:42px;font-size:18px;color:var(--accent-600);background:#fff}
+.stepper button:first-child{border-right:1px solid var(--line)}
+.stepper button:hover{background:var(--accent-50)}
+.bar{height:9px;border-radius:6px;background:var(--line-soft);overflow:hidden;margin-top:8px}
+.bar i{display:block;height:100%;background:var(--accent);border-radius:6px}
+.barrow{display:flex;justify-content:space-between;font-size:12px;color:var(--ink-600);font-weight:600}
+.override{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid var(--line);border-radius:9px;margin-bottom:16px}
+.override .lbl{font-size:13px;font-weight:600}.override .lbl small{display:block;font-size:11px;color:var(--ink-400);font-weight:500;margin-top:2px}
+.switch{margin-left:auto;width:46px;height:26px;border-radius:20px;background:var(--accent);position:relative;flex:none;cursor:pointer}
+.switch i{position:absolute;top:3px;left:23px;width:20px;height:20px;border-radius:50%;background:#fff;transition:.15s}
+.switch.off{background:var(--ink-300)}.switch.off i{left:3px}
+.cmd{display:flex;gap:10px}
+.btn{flex:1;height:44px;border-radius:10px;font-size:14px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:8px}
+.btn.primary{background:var(--accent);color:#fff}.btn.primary:hover{background:var(--accent-600)}
+.btn.ghost{background:#fff;border:1px solid var(--line);color:var(--ink-700)}.btn.ghost:hover{border-color:var(--accent-100);color:var(--accent-600)}
+.ptbl{width:100%;border-collapse:collapse;font-size:13px}
+.ptbl th{text-align:left;font-size:11px;color:var(--ink-400);font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:10px 18px;border-bottom:1px solid var(--line)}
+.ptbl td{padding:12px 18px;border-bottom:1px solid var(--line-soft)}
+.ptbl tr:last-child td{border-bottom:none}.ptbl tr:hover td{background:var(--accent-50)}
+.ptbl .pname{font-family:var(--mono);font-size:12px;color:var(--ink-700)}
+.ptbl .pval{font-weight:700;font-variant-numeric:tabular-nums}.ptbl .pri{font-family:var(--mono);font-size:11px;color:var(--ink-400)}
+.tstat{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600}.tstat .d{width:7px;height:7px;border-radius:50%}
+.tstat.ok{color:var(--ok)}.tstat.ok .d{background:var(--ok)}.tstat.warn{color:var(--fault)}.tstat.warn .d{background:var(--fault)}.tstat.alarm{color:var(--alarm)}.tstat.alarm .d{background:var(--alarm)}
+
+/* =================== MÜHENDİSLİK EDİTÖRÜ =================== */
+.etoolbar{display:flex;align-items:center;gap:6px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:7px 10px;margin-bottom:14px}
+.etool{width:34px;height:34px;border-radius:8px;display:grid;place-items:center;color:var(--ink-600)}
+.etool:hover{background:var(--accent-50);color:var(--accent-600)}
+.etool.on{background:var(--accent);color:#fff}
+.esep{width:1px;height:22px;background:var(--line);margin:0 4px}
+.etoolbar .grow{flex:1}
+.esave{height:34px;padding:0 14px;border-radius:8px;font-size:13px;font-weight:700;background:var(--accent);color:#fff;display:flex;align-items:center;gap:7px}
+.esave:hover{background:var(--accent-600)}
+.ezoom{font-size:12px;color:var(--ink-500);font-weight:600;padding:0 8px;font-variant-numeric:tabular-nums}
+
+.editor{display:grid;grid-template-columns:1fr 288px;gap:16px;align-items:start}
+.ecenter{display:flex;flex-direction:column;gap:16px;min-width:0}
+
+/* kanvas: grafik sayfası */
+.canvasbox{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;position:relative}
+.canvasbar{height:40px;display:flex;align-items:center;gap:10px;padding:0 14px;border-bottom:1px solid var(--line-soft);font-size:12.5px;font-weight:600;color:var(--ink-600)}
+.canvasbar .fn{font-family:var(--mono);font-size:11px;color:var(--ink-400);margin-left:auto}
+.canvas{position:relative;height:420px;overflow:auto;
+  background:linear-gradient(var(--line-soft) 1px,transparent 1px) 0 0/26px 26px,
+             linear-gradient(90deg,var(--line-soft) 1px,transparent 1px) 0 0/26px 26px, #fff}
+.obj{position:absolute;background:#fff;border:1.5px solid var(--line);border-radius:10px;cursor:grab;touch-action:none;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 1px 2px rgba(0,40,40,.05)}
+.obj:hover{border-color:var(--accent-100)}
+.obj.sel{border-color:var(--accent);box-shadow:0 0 0 2px rgba(47,111,222,.18)}
+.obj.sel::after,.obj.sel::before{content:"";position:absolute;width:9px;height:9px;background:#fff;border:1.5px solid var(--accent);border-radius:2px}
+.obj.sel::before{left:-5px;top:-5px}.obj.sel::after{right:-5px;bottom:-5px}
+.obj .oh{font-size:11px;font-weight:700;color:var(--ink-600);padding:6px 10px;border-bottom:1px solid var(--line-soft);display:flex;align-items:center;gap:6px;background:var(--ground)}
+.obj .oh .code{font-family:var(--mono);font-size:9.5px;color:var(--ink-400);margin-left:auto}
+.obj .ob{flex:1;display:grid;place-items:center;color:var(--accent-700);padding:8px}
+.obj .ov{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}
+.obj .ov small{font-size:11px;color:var(--ink-400);font-weight:600}
+.obj .unbound{font-size:10px;color:var(--fault);font-weight:700;background:var(--fault-bg);border:1px solid #F1DDBE;padding:2px 7px;border-radius:20px}
+
+/* alt: özellik paneli (fanın altındaki kutu) */
+.propsbox{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.propshdr{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line-soft)}
+.propshdr .pt{font-size:13px;font-weight:700}
+.propshdr .pr{font-family:var(--mono);font-size:11px;color:var(--ink-400)}
+.ptabs{display:flex;gap:2px;margin-left:auto}
+.ptab{font-size:12px;font-weight:600;color:var(--ink-500);padding:6px 12px;border-radius:7px}
+.ptab.on{background:var(--accent-50);color:var(--accent-700)}
+.propsbody{padding:16px;display:grid;grid-template-columns:1fr 1fr;gap:14px 22px}
+.pf{display:flex;flex-direction:column;gap:6px}
+.pf.full{grid-column:1 / -1}
+.pf label{font-size:11px;font-weight:600;color:var(--ink-400)}
+.pf .inp{height:38px;border:1px solid var(--line);border-radius:8px;background:var(--ground);padding:0 12px;font-size:13px;display:flex;align-items:center;color:var(--ink-700)}
+.pf .inp.mono{font-family:var(--mono);font-size:12px}
+.bindrow{display:flex;gap:8px}
+.bindrow .inp{flex:1}
+.bindbtn{height:38px;padding:0 14px;border-radius:8px;font-size:12.5px;font-weight:700;background:var(--accent);color:#fff;white-space:nowrap}
+.bindbtn:hover{background:var(--accent-600)}
+.bindbtn.warn{background:#fff;color:var(--fault);border:1px solid #F1DDBE}
+
+/* SAĞ PALET */
+.palette{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);position:sticky;top:64px;overflow:hidden}
+.ai{padding:14px;border-bottom:1px solid var(--line-soft)}
+.aibtn{width:100%;height:44px;border-radius:10px;background:var(--dark);color:#fff;font-size:13.5px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:9px}
+.aibtn:hover{background:#1F2937}
+.aibtn .spark{color:var(--accent)}
+.aipanel{display:none;margin-top:12px}
+.aipanel.open{display:block}
+.aipanel.pageflow .aichips{display:none}
+.aipanel .q{font-size:12.5px;font-weight:600;color:var(--ink-700);margin-bottom:8px}
+.aiinput{width:100%;min-height:88px;border:1px solid var(--line);border-radius:9px;padding:10px 12px;font-family:inherit;font-size:13px;resize:vertical;outline:none}
+.aiinput:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(47,111,222,.1)}
+.aichips{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}
+.aichip{font-size:11.5px;font-weight:600;color:var(--accent-700);background:var(--accent-50);border:1px solid var(--accent-100);padding:5px 9px;border-radius:20px;cursor:pointer}
+.aichip:hover{background:var(--accent-100)}
+.aisend{margin-top:10px;width:100%;height:38px;border-radius:9px;background:var(--accent);color:#fff;font-weight:700;font-size:13px}
+.aisend:hover{background:var(--accent-600)}
+.ai-log{max-height:200px;overflow:auto;margin:0 0 10px;display:flex;flex-direction:column;gap:7px}
+.ai-msg{font-size:12px;line-height:1.45;padding:8px 10px;border-radius:9px;background:var(--ground);color:var(--ink-700)}
+.ai-msg.bot{background:var(--accent-50);border:1px solid var(--accent-100)}
+.ai-msg.me{background:#fff;border:1px solid var(--line)}
+.ai-msg.think{font-style:italic;color:var(--ink-400);animation:aithink 1s ease-in-out infinite}
+@keyframes aithink{0%,100%{opacity:.4}50%{opacity:1}}
+.ai-file{display:none;align-items:center;gap:8px;margin:0 0 8px;padding:8px 10px;border:1px dashed var(--accent);border-radius:9px;background:var(--accent-50);font-size:12px;font-weight:600;color:var(--accent-700);text-decoration:none}
+.ai-file.show{display:flex}
+.ai-file small{display:block;font-weight:500;color:var(--ink-400)}
+.ai-prog{display:none;margin-top:10px}
+.ai-prog.show{display:block}
+.ai-bar{height:8px;border-radius:6px;background:var(--line-soft);overflow:hidden}
+.ai-bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .28s}
+.ai-step{font-size:11.5px;color:var(--ink-400);margin-top:6px;font-weight:600}
+.empty-page{position:absolute;inset:0;display:grid;place-items:center;color:#8b9599;text-align:center;pointer-events:none;z-index:2}
+.empty-page b{display:block;font-size:16px;color:#d5dbde;margin-bottom:6px;font-weight:700}
+.ctx{position:fixed;z-index:420;min-width:228px;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 28px rgba(0,40,40,.16);padding:6px;display:none}
+.ctx.open{display:block}
+.ctx button{width:100%;text-align:left;padding:9px 11px;border-radius:8px;font-size:13px;font-weight:600;color:var(--ink-700)}
+.ctx button:hover{background:var(--accent-50);color:var(--accent-700)}
+.ctx button.pri{color:var(--accent-700)}
+.ctx-sep{height:1px;background:var(--line-soft);margin:4px 6px}
+
+.psearch{position:relative;padding:12px 14px 6px}
+.psearch input{width:100%;height:34px;border:1px solid var(--line);border-radius:8px;background:var(--ground);padding:0 10px 0 32px;font-size:12.5px;outline:none}
+.psearch input:focus{border-color:var(--accent);background:#fff}
+.psearch svg{position:absolute;left:24px;top:20px;color:var(--ink-400)}
+.plist{max-height:calc(100vh - 340px);overflow-y:auto;padding:4px 14px 16px}
+.pcat{font-size:10.5px;font-weight:700;letter-spacing:.08em;color:var(--ink-400);text-transform:uppercase;margin:14px 4px 8px}
+.ptiles{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ptile{border:1px solid var(--line);border-radius:9px;padding:10px 8px;display:flex;flex-direction:column;align-items:center;gap:7px;cursor:grab;background:#fff}
+.ptile:hover{border-color:var(--accent);background:var(--accent-50)}
+.ptile .tg{width:34px;height:34px;border-radius:8px;background:var(--ground);display:grid;place-items:center;color:var(--ink-600)}
+.ptile:hover .tg{background:#fff;color:var(--accent)}
+.ptile .tl{font-size:11.5px;font-weight:600;color:var(--ink-700);text-align:center;line-height:1.2}
+
+.foot{height:41px;border-top:1px solid var(--line);background:var(--surface);display:flex;align-items:center;gap:16px;padding:0 18px;font-size:12.5px;color:var(--ink-600)}
+.foot .k{font-weight:600;color:var(--ink-400)}.foot .mono{color:var(--ink-700)}
+.foot .r{margin-left:auto;display:flex;align-items:center;gap:8px;color:var(--ok);font-weight:600}.foot .r .d{width:7px;height:7px;border-radius:50%;background:var(--ok)}
+
+/* dropdown menü (şablon) */
+.menu{position:relative}
+.menu .dd{position:absolute;top:40px;right:0;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(0,40,40,.12);padding:6px;min-width:220px;z-index:20;display:none}
+.menu.open .dd{display:block}
+.ddi{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:8px;font-size:13px;font-weight:500;color:var(--ink-700);cursor:pointer}
+.ddi:hover{background:var(--accent-50);color:var(--accent-700)}
+.ddi .di{width:26px;height:26px;border-radius:7px;background:var(--ground);display:grid;place-items:center;color:var(--ink-500)}
+.ddi:hover .di{background:#fff;color:var(--accent)}
+.ddi small{display:block;font-size:11px;color:var(--ink-400);font-weight:500}
+
+/* modal */
+.scrim{position:fixed;inset:0;background:rgba(0,16,20,.42);z-index:200;display:none;align-items:center;justify-content:center;padding:24px}
+.scrim.open{display:flex}
+.modal{background:#fff;border-radius:14px;box-shadow:0 20px 60px rgba(0,40,40,.3);width:100%;max-width:560px;max-height:82vh;display:flex;flex-direction:column;overflow:hidden}
+.modal.wide{max-width:760px}
+.mhead{display:flex;align-items:center;gap:12px;padding:16px 20px;border-bottom:1px solid var(--line-soft)}
+.mhead .mi{width:38px;height:38px;border-radius:10px;background:var(--accent-50);display:grid;place-items:center;color:var(--accent)}
+.mhead h3{font-size:16px;font-weight:700}
+.mhead .ms{font-size:12px;color:var(--ink-400);margin-top:2px}
+.mhead .x{margin-left:auto;width:34px;height:34px;border-radius:8px;display:grid;place-items:center;color:var(--ink-400)}
+.mhead .x:hover{background:var(--line-soft);color:var(--ink-700)}
+.mbody{padding:16px 20px;overflow-y:auto}
+.mfoot{padding:14px 20px;border-top:1px solid var(--line-soft);display:flex;gap:10px;justify-content:flex-end}
+.mfoot .btn{flex:none;min-width:120px;height:42px}
+
+/* nokta bağlama modalı */
+.msearch{position:relative;margin-bottom:12px}
+.msearch input{width:100%;height:40px;border:1px solid var(--line);border-radius:9px;background:var(--ground);padding:0 12px 0 36px;font-size:13px;outline:none}
+.msearch input:focus{border-color:var(--accent);background:#fff;box-shadow:0 0 0 3px rgba(47,111,222,.1)}
+.msearch svg{position:absolute;left:12px;top:11px;color:var(--ink-400)}
+.ptree{border:1px solid var(--line);border-radius:9px;overflow:hidden}
+.ptg{font-size:11px;font-weight:700;letter-spacing:.05em;color:var(--ink-400);text-transform:uppercase;padding:9px 14px;background:var(--ground);border-bottom:1px solid var(--line-soft)}
+.pti{display:flex;align-items:center;gap:12px;padding:11px 14px;border-bottom:1px solid var(--line-soft);cursor:pointer}
+.pti:last-child{border-bottom:none}
+.pti:hover{background:var(--accent-50)}
+.pti.pick{background:var(--accent-50);box-shadow:inset 3px 0 0 var(--accent)}
+.pti .pn{font-family:var(--mono);font-size:12px;color:var(--ink-700)}
+.pti .pd{font-size:11px;color:var(--ink-400);margin-top:2px}
+.pti .pv{margin-left:auto;font-size:13px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--accent-700)}
+.pti .rad{width:18px;height:18px;border-radius:50%;border:2px solid var(--line);flex:none}
+.pti.pick .rad{border-color:var(--accent);box-shadow:inset 0 0 0 3px #fff, 0 0 0 1px var(--accent);background:var(--accent)}
+
+/* import tablosu */
+.dropzone{border:2px dashed var(--line);border-radius:11px;padding:26px;text-align:center;color:var(--ink-400);margin-bottom:16px}
+.dropzone.on{border-color:var(--accent);background:var(--accent-50);color:var(--accent-700)}
+.dropzone b{display:block;color:var(--ink-700);font-size:14px;margin:8px 0 3px}
+.dropzone .fake{display:inline-flex;margin-top:10px;height:36px;padding:0 16px;border-radius:8px;background:var(--accent);color:#fff;font-size:13px;font-weight:700;align-items:center;gap:8px}
+.imptbl{width:100%;border-collapse:collapse;font-size:12.5px;border:1px solid var(--line);border-radius:9px;overflow:hidden}
+.imptbl th{background:var(--ground);text-align:left;font-size:10.5px;color:var(--ink-400);font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:9px 12px;border-bottom:1px solid var(--line)}
+.imptbl td{padding:9px 12px;border-bottom:1px solid var(--line-soft)}
+.imptbl tr:last-child td{border-bottom:none}
+.imptbl .m{font-family:var(--mono);font-size:11.5px;color:var(--ink-700)}
+.imptbl .okc{color:var(--ok);font-weight:600}
+.imptbl .newc{color:var(--accent-600);font-weight:600}
+
+.toast{position:fixed;bottom:56px;left:50%;transform:translateX(-50%);background:var(--dark);color:#fff;padding:11px 18px;border-radius:10px;font-size:13px;font-weight:600;box-shadow:0 8px 24px rgba(0,40,40,.25);z-index:300;opacity:0;transition:.2s;pointer-events:none}
+.toast.show{opacity:1;bottom:64px}
+.toast .spark{color:var(--accent)}
+
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:#D3DCDF;border-radius:8px;border:3px solid transparent;background-clip:content-box}
+::-webkit-scrollbar-thumb:hover{background:#B7C4C8;background-clip:content-box}
+.wrap.wide{max-width:none;padding-left:18px;padding-right:18px}
+.canvas.twin3d{height:460px;overflow:hidden;background:#1a1a1a;padding:0}
+.canvas.twin3d.compact{height:400px}
+.canvas.twin3d canvas{display:block;width:100%;height:100%}
+.twin-status{position:absolute;left:12px;bottom:12px;z-index:3;font-size:11px;font-weight:600;color:#E8EEEF;background:rgba(16,24,28,.55);padding:5px 10px;border-radius:7px;pointer-events:none}
+.twin-overlays{position:absolute;inset:0;z-index:2;pointer-events:none}
+.twin-overlays.drop-ready{pointer-events:auto;background:rgba(47,111,222,.08);box-shadow:inset 0 0 0 2px var(--accent)}
+.twin-overlays .obj{pointer-events:auto}
+.obj .fan-ind{display:flex;flex-direction:column;align-items:center;gap:4px;padding:4px}
+.obj .fan-ind .ov{font-size:22px}
+.ptile{user-select:none}
+.label-layer{position:absolute;inset:0;z-index:4;pointer-events:none;overflow:hidden}
+.twin-temps{position:absolute;top:12px;right:12px;z-index:5;display:flex;flex-direction:column;gap:8px;pointer-events:auto;width:172px}
+.tt-card{background:#fff;border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;min-width:154px;text-align:left;box-shadow:0 2px 8px rgba(0,40,40,.12)}
+.tt-card.target{cursor:pointer}
+.tt-card.target.on{border-color:var(--accent);box-shadow:0 0 0 2px rgba(47,111,222,.2)}
+.tt-k{font-size:10.5px;font-weight:700;color:var(--ink-400);letter-spacing:.04em;text-transform:uppercase;margin-bottom:4px}
+.tt-v{font-size:26px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:var(--ink-900)}
+.tt-v small{font-size:13px;color:var(--ink-400);font-weight:600;margin-left:3px}
+.valve-panel{pointer-events:auto;width:96px;padding:7px 8px 8px;border-radius:10px;background:#fff;border:1.5px solid var(--line);box-shadow:0 4px 14px rgba(0,40,40,.18);color:var(--ink-900);user-select:none}
+.valve-panel.hot{border-color:#F1C7CB}
+.valve-panel.cold{border-color:var(--accent-100)}
+.panel-kicker{display:flex;align-items:center;justify-content:space-between;font-size:9px;letter-spacing:.08em;font-weight:700;color:var(--ink-400);margin-bottom:3px}
+.panel-dot{width:6px;height:6px;border-radius:50%;box-shadow:0 0 6px currentColor}
+.valve-panel.hot .panel-dot{color:var(--alarm);background:var(--alarm)}
+.valve-panel.cold .panel-dot{color:var(--accent);background:var(--accent)}
+.wedge{display:block;width:100%;height:28px}
+.wedge-track{fill:#EEF2F3}
+.valve-panel.hot .wedge-fill{fill:url(#hotGrad)}
+.valve-panel.cold .wedge-fill{fill:url(#coldGrad)}
+.panel-value{margin:2px 0 5px;font-variant-numeric:tabular-nums;font-size:15px;font-weight:700;letter-spacing:-.03em;line-height:1}
+.panel-value span{margin-left:1px;font-size:10px;color:var(--ink-400);font-weight:600}
+.valve-panel input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:4px;border-radius:99px;background:var(--line-soft);outline:none;cursor:pointer}
+.valve-panel input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:12px;border-radius:50%;background:#fff;border:2px solid var(--accent)}
+.valve-panel.hot input[type=range]::-webkit-slider-thumb{border-color:var(--alarm)}
+.valve-panel.locked{opacity:.48}
+.valve-panel.locked input{pointer-events:none}
+.sect-line{margin:2px 0 0;padding-top:10px;border-top:1px solid var(--line-soft)}
+.pf.picked{box-shadow:inset 3px 0 0 var(--accent);padding-left:10px}
+.el-menu{display:grid;grid-template-columns:1fr 1fr;gap:14px 22px}
+.el-menu label{font-size:11px;font-weight:600;color:var(--ink-400);display:flex;align-items:center;gap:8px}
+.el-menu label .code{font-family:var(--mono);font-size:10px;color:var(--ink-400)}
+.el-menu.locked{opacity:.42;pointer-events:none}
+.el-banner{grid-column:1/-1;font-size:11.5px;font-weight:600;color:var(--ink-400);background:var(--ground);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.hint{font-size:11px;color:var(--ink-400);font-weight:500;line-height:1.4}
+.twin-range{-webkit-appearance:none;appearance:none;width:100%;height:6px;border-radius:6px;background:var(--line-soft);outline:none}
+.twin-range::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:var(--accent);border:2px solid #fff;box-shadow:0 0 0 1px var(--accent-100);cursor:pointer}
+.twin-range:disabled{opacity:.4;cursor:not-allowed}
+.bar.heat i{background:var(--alarm)}
+.bar.cool i{background:var(--accent)}
+.pf.locked label{opacity:.7}
+.card-b .pf{margin-bottom:16px}
+.card-b .pf:last-child{margin-bottom:0}
+.badge-chip{display:inline-flex;align-items:center;gap:6px;height:22px;padding:0 8px;border-radius:20px;font-size:11px;font-weight:700}
+.badge-chip.ok{color:var(--ok);background:var(--ok-bg)}
+.badge-chip.warn{color:var(--fault);background:var(--fault-bg)}
+.badge-chip.alarm{color:var(--alarm);background:var(--alarm-bg)}
+.badge-chip.off{color:var(--ink-400);background:var(--ground)}
+@media(max-width:1040px){.app{grid-template-columns:1fr}.side{display:none}.grid2,.editor{grid-template-columns:1fr}.kpis{grid-template-columns:repeat(2,1fr)}}
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="brand"><div class="m"><i></i></div><div><b>Building&nbsp;Control</b> <em>· Konsol</em></div></div>
+  <nav class="top-nav" id="topnav">
+    <a data-mode="mon" class="on">Monitör</a><a data-mode="eng">Mühendislik</a><a>Trendler</a><a>Raporlar</a>
+  </nav>
+  <div class="sp"></div>
+  <button class="top-ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 8a6 6 0 10-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 01-3.4 0"/></svg></button>
+  <div class="usr"><div class="av">YY</div>Yusuf&nbsp;Yıldız</div>
+</div>
+
+<div class="statusbar">
+  <div class="sumcells">
+    <div class="cell active" data-path="campus/b1/fs/fsr1/lsz" title="Alarmın kaynağına git"><span class="sq a"></span><div><div class="k">Life Safety</div><div class="v">1</div></div></div>
+    <div class="cell factive" data-path="campus/b1/gar/garz/jf02" title="Arızanın kaynağına git"><span class="sq f"></span><div><div class="k">Fault</div><div class="v">1</div></div></div>
+    <div class="cell"><span class="sq i"></span><div><div class="k">Bilgi</div><div class="v">2</div></div></div>
+    <div class="cell"><span class="sq o"></span><div><div class="k">Normal</div><div class="v">12.476</div></div></div>
+  </div>
+  <div class="grow"></div>
+  <div class="searchtop"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4-4"/></svg><input placeholder="Referans ara — CAMPUS.B1.GAR.JF-02 …"></div>
+  <button class="tbtn"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M22 3H2l8 9.5V19l4 2v-8.5L22 3z"/></svg>Filtre</button>
+</div>
+
+<div class="app">
+  <aside class="side">
+    <div class="side-h"><b>Sistem Ağacı</b><span class="view">Logical ▾</span></div>
+    <div class="tree" id="tree"></div>
+  </aside>
+  <main class="main">
+    <div class="crumbs" id="crumbs"></div>
+    <div class="wrap" id="view"></div>
+  </main>
+</div>
+
+<div class="foot">
+  <span><span class="k">Seçili:</span> <span class="mono" id="footRef">CAMPUS</span></span>
+  <span><span class="k">Sürücü:</span> BACnet/IP · KNX · Modbus</span>
+  <span><span class="k">Sunucu:</span> SRV-01</span>
+  <span class="r"><span class="d"></span>Bağlı · 12.480 nokta</span>
+</div>
+
+<div class="scrim" id="scrim"><div id="modalHost"></div></div>
+<div class="toast" id="toast"></div>
+<div class="ctx" id="ctxMenu">
+  <button class="pri" data-act="newpage">Yeni sayfa oluştur</button>
+  <button data-act="open">Aç</button>
+  <div class="ctx-sep"></div>
+  <button data-act="props">Özellikler</button>
+</div>
+
+<script>
+/* ===== VERİ ===== */
+function zn(id,name){return {id,kind:'cpu',code:id.toUpperCase(),name,ref:'CAMPUS.B1.'+id.toUpperCase(),status:'ok'};}
+function ahuEquip(tag){return [
+  {id:tag+'-saf',kind:'ahu',code:tag+'-SAF',name:'Supply Fan',ref:'CAMPUS.B1.AIR.'+tag+'.SAF',status:'ok'},
+  {id:tag+'-sat',kind:'sensor',code:tag+'-SAT',name:'Supply Air Temp',ref:'CAMPUS.B1.AIR.'+tag+'.SAT',status:'ok'}
+];}
+const SITE={ id:'campus',code:'CAMPUS',name:'Campus',icon:'building',
+ kpis:[['Toplam Nokta','12.480','çevrimiçi'],['Aktif Alarm','2','1 Life Safety'],['Fault','1','Jet Fan 02'],['Enerji','1,7','kWh/m²·yıl']],
+ groups:[
+  {id:'b1',code:'B1',name:'Building 1',icon:'building',status:'alarm',open:true,floors:[
+    {id:'air',code:'AIR',name:'Air Distribution',icon:'fan',status:'ok',open:true,rooms:[
+      {id:'ahu01',code:'AHU-01',name:'Air Handling Unit 01',kind:'ahu',ctrl:'CAMPUS.B1.AIR.AHU-01',status:'ok',temp:'21,6',sp:'22,0',occ:'—',equip:ahuEquip('AHU01')},
+      {id:'ahu02',code:'AHU-02',name:'Air Handling Unit 02',kind:'ahu',ctrl:'CAMPUS.B1.AIR.AHU-02',status:'ok',temp:'18,4',sp:'18,0',occ:'—',equip:ahuEquip('AHU02')}
+    ]},
+    {id:'chw',code:'CHW',name:'Chilled Water Plant',icon:'snow',status:'ok',rooms:[
+      {id:'ch01',code:'CH-01',name:'Chiller 01',ctrl:'CAMPUS.B1.CHW.CH-01',status:'ok',temp:'—',sp:'7,0',occ:'—',equip:[{id:'ch01e',kind:'snow',code:'CH-01',name:'Chiller 01',ref:'CAMPUS.B1.CHW.CH-01',status:'ok'}]}
+    ]},
+    {id:'dom',code:'DOM',name:'Domestic Water',icon:'valve',status:'ok',rooms:[
+      {id:'dwp',code:'DWP',name:'Domestic Water Main',ctrl:'CAMPUS.B1.DOM.DWP',status:'ok',temp:'—',sp:'—',occ:'—',equip:[{id:'pmp1',kind:'pump',code:'P-01',name:'Domestic Pump 01',ref:'CAMPUS.B1.DOM.P-01',status:'ok'}]}
+    ]},
+    {id:'elv',code:'ELV',name:'Electrical',icon:'bolt',status:'ok',rooms:[
+      {id:'msb',code:'MSB',name:'Main Switchboard',ctrl:'CAMPUS.B1.ELV.MSB',status:'ok',temp:'—',sp:'—',occ:'—',equip:[{id:'msb1',kind:'bolt',code:'MSB-01',name:'Main Switchboard',ref:'CAMPUS.B1.ELV.MSB',status:'ok'}]}
+    ]},
+    {id:'flr1',code:'FL1',name:'Floor 1',icon:'floor',status:'ok',rooms:[
+      {id:'f1z',code:'F1Z',name:'Floor 1 Zone',ctrl:'CAMPUS.B1.FL1.Z1',status:'ok',temp:'22,0',sp:'22,0',occ:'Dolu',equip:[]}
+    ]},
+    {id:'flr2',code:'FL2',name:'Floor 2',icon:'floor',status:'ok',open:true,rooms:[
+      {id:'dc2',code:'DC',name:'Data Center Room',kind:'cpu',ctrl:'CAMPUS.B1.FL2.DC',status:'ok',open:true,temp:'21,2',sp:'21,0',occ:'Dolu',equip:[
+        zn('z1','Zone 1'),zn('z2','Zone 2'),zn('z3','Zone 3'),zn('z4','Zone 4')
+      ]}
+    ]},
+    {id:'flr3',code:'FL3',name:'Floor 3',icon:'floor',status:'ok',open:true,rooms:[
+      {id:'dc3',code:'DC',name:'Data Center Room',kind:'cpu',ctrl:'CAMPUS.B1.FL3.DC',status:'ok',open:true,temp:'20,8',sp:'21,0',occ:'Dolu',equip:[
+        zn('z1b','Zone 1'),zn('z2b','Zone 2'),zn('z3b','Zone 3'),zn('z4b','Zone 4')
+      ]},
+      {id:'r312',code:'R312',name:'Open Office 312',ctrl:'CAMPUS.B1.FL3.R312.RC-1',status:'ok',temp:'22,4',sp:'22,0',occ:'Dolu',equip:[
+        {id:'fcu12',kind:'fcu',code:'FCU-12',name:'Fan Coil Unit 12',ref:'CAMPUS.B1.FL3.R312.FCU-12',status:'ok'},
+        {id:'vav07',kind:'vav',code:'VAV-07',name:'VAV Box 07',ref:'CAMPUS.B1.FL3.R312.VAV-07',status:'ok'}
+      ]},
+      {id:'r314',code:'R314',name:'Meeting Room 314',ctrl:'CAMPUS.B1.FL3.R314.RC-1',status:'ok',temp:'21,8',sp:'21,0',occ:'Boş',equip:[
+        {id:'fcu14',kind:'fcu',code:'FCU-14',name:'Fan Coil Unit 14',ref:'CAMPUS.B1.FL3.R314.FCU-14',status:'ok'}
+      ]}
+    ]},
+    {id:'gar',code:'GAR',name:'Parking Garage',icon:'floor',status:'warn',rooms:[
+      {id:'garz',code:'GARZ',name:'Garage Zone',ctrl:'CAMPUS.B1.GAR.RC-1',status:'warn',temp:'—',sp:'—',occ:'—',equip:[
+        {id:'jf02',kind:'jetfan',code:'JF-02',name:'Jet Fan 02',ref:'CAMPUS.B1.GAR.JF-02',status:'warn'}
+      ]}
+    ]},
+    {id:'fs',code:'FS',name:'Fire Safety',icon:'flame',status:'alarm',rooms:[
+      {id:'fsr1',code:'R1',name:'Fire Zone R1',ctrl:'CAMPUS.B1.FS.R1.RC-1',status:'alarm',temp:'—',sp:'—',occ:'—',equip:[
+        {id:'lsz',kind:'flame',code:'LSZ',name:'Life Safety Zone',ref:'CAMPUS.B1.FS.R1.LSZ',status:'alarm'}
+      ]}
+    ]},
+    {id:'hw',code:'HW',name:'Hot Water System',icon:'flame',status:'ok',rooms:[
+      {id:'blr',code:'BLR',name:'Boiler Plant',ctrl:'CAMPUS.B1.HW.BLR',status:'ok',temp:'—',sp:'70,0',occ:'—',equip:[{id:'b01',kind:'flame',code:'B-01',name:'Boiler 01',ref:'CAMPUS.B1.HW.B-01',status:'ok'}]}
+    ]}
+  ]}
+ ]};
+
+const IC={
+ chevron:'<path d="M9 6l6 6-6 6"/>',
+ building:'<path d="M4 21V5a1 1 0 011-1h9a1 1 0 011 1v16M15 21V9h4a1 1 0 011 1v11M2 21h20M8 8h3M8 12h3M8 16h3"/>',
+ floor:'<path d="M3 9l9-5 9 5-9 5-9-5zM3 15l9 5 9-5"/>',
+ fan:'<circle cx="12" cy="12" r="2"/><path d="M12 10c0-4 1-6 4-6s0 4-4 6M14 12c4 0 6 1 6 4s-4 0-6-4M12 14c0 4-1 6-4 6s0-4 4-6M10 12c-4 0-6-1-6-4s4 0 6 4"/>',
+ jetfan:'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2"/><path d="M12 6l1.5 4M18 12l-4 1.5M12 18l-1.5-4M6 12l4-1.5"/>',
+ ahu:'<rect x="3" y="6" width="18" height="12" rx="1"/><path d="M9 6v12M15 6v12M6 10.5l1.5-1.5M6 13.5L7.5 15"/>',
+ snow:'<path d="M12 2v20M4 6l16 12M20 6L4 18M12 6l-3 2 3 2 3-2-3-2M12 18l-3-2 3-2 3 2-3 2"/>',
+ vav:'<rect x="3" y="8" width="18" height="8" rx="1"/><path d="M15 8v8M9 12h4M17 10l2 2-2 2"/>',
+ fcu:'<rect x="3" y="7" width="18" height="10" rx="1"/><circle cx="8" cy="12" r="2.5"/><path d="M13 10h5M13 14h5"/>',
+ flame:'<path d="M12 2s5 4 5 9a5 5 0 01-10 0c0-2 1-3 1-3s2 2 2 4a1.5 1.5 0 003 0c0-3-3-6-1-10z"/>',
+ bolt:'<path d="M13 2L3 14h7l-1 8 10-12h-7l1-8z"/>',
+ cpu:'<rect x="6" y="6" width="12" height="12" rx="1"/><path d="M9 9h6v6H9zM9 2v2M15 2v2M9 20v2M15 20v2M2 9h2M2 15h2M20 9h2M20 15h2"/>',
+ arrow:'<path d="M9 6l6 6-6 6"/>',
+ damper:'<rect x="3" y="4" width="18" height="16" rx="1"/><path d="M5 8l14-2M5 12l14-2M5 16l14-2"/>',
+ valve:'<path d="M4 8v8l8-4-8-4zM20 8v8l-8-4 8-4zM12 12v5M9 20h6"/>',
+ pump:'<circle cx="10" cy="13" r="6"/><path d="M10 13V7h6a3 3 0 010 6"/>',
+ sensor:'<path d="M12 2a5 5 0 00-5 5v6.5a5 5 0 105 0V7a0 0 0 000 0M12 7v7"/><circle cx="12" cy="17" r="2"/>',
+ gauge:'<path d="M4 18a8 8 0 1116 0M12 18l4-5"/><circle cx="12" cy="18" r="1.5"/>',
+ valuebox:'<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 12h6M7 9h10"/>',
+ trend:'<path d="M3 3v18h18M7 14l4-5 3 3 5-7"/>',
+ label:'<path d="M4 7h16M4 12h10M4 17h7"/>',
+ button:'<rect x="3" y="8" width="18" height="8" rx="4"/><path d="M8 12h8"/>',
+ slider:'<path d="M4 12h16"/><circle cx="9" cy="12" r="3"/>',
+ toggle:'<rect x="2" y="7" width="20" height="10" rx="5"/><circle cx="16" cy="12" r="3"/>',
+ text:'<path d="M4 5h16M12 5v14M8 19h8"/>',
+ rect:'<rect x="4" y="6" width="16" height="12" rx="1"/>',
+ image:'<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M21 16l-5-5-7 7"/>',
+ spark:'<path d="M12 2l2 6 6 2-6 2-2 6-2-6-6-2 6-2 2-6z"/>',
+ save:'<path d="M5 3h11l3 3v15H5zM8 3v5h7M8 14h8v7H8z"/>',
+ undo:'<path d="M9 7L4 12l5 5M4 12h11a5 5 0 010 10h-3"/>',
+ redo:'<path d="M15 7l5 5-5 5M20 12H9a5 5 0 000 10h3"/>',
+ cursor:'<path d="M4 3l7 17 2-7 7-2z"/>',
+ grid:'<path d="M3 9h18M3 15h18M9 3v18M15 3v18"/>'
+};
+function icon(n,s=18,w=1.7){return '<svg width="'+s+'" height="'+s+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="'+w+'" stroke-linecap="round" stroke-linejoin="round">'+(IC[n]||IC.building)+'</svg>';}
+const stName={ok:'Normal',warn:'Uyarı',alarm:'Alarm'};
+let MODE='mon', currentPath='campus/b1/air/ahu02/AHU02-saf';
+let fanStage='Orta',autoMode=true,sp=22.0;
+let ahuTwinView=false, overlaySyncAt=0, tempPicked='target';
+
+/* ===== AĞAÇ ===== */
+const graphicPages={};
+let pageSeq=0, ctxPath=null, aiBusy=false;
+function pagesUnder(path){return graphicPages[path]||[];}
+function pageNodes(path){return pagesUnder(path).map(P=>treeNode(P.name,icon('image'),P.status,path+'/'+P.id)).join('');}
+function treeNode(l,ic,st,p,open,ch){const has=!!ch;return '<div class="node'+(open?' open':'')+'" data-path="'+p+'"><div class="row" data-path="'+p+'"><span class="tw'+(has?'':' leaf')+'">'+icon('chevron',12,2)+'</span><span class="ic">'+ic+'</span><span class="lb">'+l+'</span>'+(st?'<span class="st '+st+'"></span>':'')+'</div>'+(has?'<div class="children">'+ch+'</div>':'')+'</div>';}
+function buildTree(){let g='';SITE.groups.forEach(G=>{let f='';G.floors.forEach(F=>{let r='';(F.rooms||[]).forEach(R=>{let e='';(R.equip||[]).forEach(E=>{const ep=[SITE.id,G.id,F.id,R.id,E.id].join('/');e+=treeNode(E.name,icon(E.kind),E.status,ep,!!pagesUnder(ep).length,pageNodes(ep));});const rp=[SITE.id,G.id,F.id,R.id].join('/');r+=treeNode(R.name,icon(R.kind||'cpu'),R.status,rp,!!R.open||!!pagesUnder(rp).length,e+pageNodes(rp));});f+=treeNode(F.name,icon(F.icon||'floor'),F.status,[SITE.id,G.id,F.id].join('/'),!!F.open,r);});g+=treeNode(G.name,icon(G.icon),G.status,[SITE.id,G.id].join('/'),G.open!==false,f);});document.getElementById('tree').innerHTML=treeNode(SITE.name,icon('building'),null,SITE.id,true,g);}
+function resolve(path){if(!path)return {site:SITE,path:''};const p=String(path).split('/');const o={site:SITE,path:path};if(p[1])o.group=SITE.groups.find(x=>x.id===p[1]);if(p[2]&&o.group)o.floor=o.group.floors.find(x=>x.id===p[2]);if(p[3]&&o.floor)o.room=o.floor.rooms.find(x=>x.id===p[3]);if(p[4]&&o.room){o.equip=o.room.equip.find(x=>x.id===p[4]);if(!o.equip)o.page=pagesUnder([p[0],p[1],p[2],p[3]].join('/')).find(x=>x.id===p[4]);}if(p[5]&&o.equip)o.page=pagesUnder(p.slice(0,5).join('/')).find(x=>x.id===p[5]);return o;}
+function pill(st){return '<span class="pill '+st+'"><span class="d"></span>'+stName[st]+'</span>';}
+function head(ic,t,ref,chips){return '<div class="phead"><div class="pic">'+icon(ic,24)+'</div><div><h1>'+t+'</h1><div class="ref">'+ref+'</div></div><div class="chips">'+(chips||'')+'</div></div>';}
+function sect(t,c,b){return '<div class="sect"><div class="sect-h">'+t+(c?' <span class="c">· '+c+'</span>':'')+'</div>'+b+'</div>';}
+
+/* ===== OPERATÖR GÖRÜNÜMLERİ ===== */
+function vSite(){let kp=SITE.kpis.map(k=>'<div class="kpi"><div class="k">'+k[0]+'</div><div class="v">'+k[1]+'</div><div class="sub">'+k[2]+'</div></div>').join('');let rows=SITE.groups.map(g=>'<div class="lrow" data-path="'+[SITE.id,g.id].join('/')+'"><span class="lic">'+icon(g.icon)+'</span><div><div class="nm">'+g.name+'</div><div class="rf">'+SITE.code+'.'+g.code+' · '+g.floors.length+' zon</div></div><div class="reads">'+pill(g.status)+'<span class="go">'+icon('arrow',18)+'</span></div></div>').join('');return head('building',SITE.name,SITE.code,'')+'<div class="kpis">'+kp+'</div>'+sect('Sistemler / Disiplinler',SITE.groups.length+' grup','<div class="rowlist">'+rows+'</div>');}
+function vGroup(o){const g=o.group;let rows=g.floors.map(f=>'<div class="lrow" data-path="'+[SITE.id,g.id,f.id].join('/')+'"><span class="lic">'+icon('floor')+'</span><div><div class="nm">'+f.name+'</div><div class="rf">'+SITE.code+'.'+g.code+'.'+f.code+' · '+f.rooms.length+' oda</div></div><div class="reads">'+pill(f.status)+'<span class="go">'+icon('arrow',18)+'</span></div></div>').join('')||'<div class="lrow" style="cursor:default;color:var(--ink-400)">Tanımlı konum yok.</div>';return head(g.icon,g.name,SITE.code+'.'+g.code,pill(g.status))+sect('Katlar / Zonlar',g.floors.length+' konum','<div class="rowlist">'+rows+'</div>');}
+function vFloor(o){const g=o.group,f=o.floor;let rows=f.rooms.map(r=>'<div class="lrow" data-path="'+[SITE.id,g.id,f.id,r.id].join('/')+'"><span class="lic">'+icon('cpu')+'</span><div><div class="nm">'+r.name+'</div><div class="rf">'+r.ctrl+' · Oda Kontrolcüsü</div></div><div class="reads">'+(r.temp!=='—'?'<div class="rd"><div class="rl">Sıcaklık</div><div class="rv">'+r.temp+'°</div></div><div class="rd"><div class="rl">Setpoint</div><div class="rv">'+r.sp+'°</div></div>':'')+pill(r.status)+'<span class="go">'+icon('arrow',18)+'</span></div></div>').join('');return head('floor',f.name,SITE.code+'.'+g.code+'.'+f.code,pill(f.status))+sect('Odalar · her odanın kendi kontrolcüsü var',f.rooms.length+' kontrolcü','<div class="rowlist">'+rows+'</div>');}
+function vRoom(o){const g=o.group,f=o.floor,r=o.room;let kp='';if(r.temp!=='—')kp='<div class="kpis" style="grid-template-columns:repeat(3,1fr)"><div class="kpi"><div class="k">Oda Sıcaklığı · RMTMP</div><div class="v">'+r.temp+'<small>°C</small></div></div><div class="kpi"><div class="k">Setpoint</div><div class="v">'+r.sp+'<small>°C</small></div></div><div class="kpi"><div class="k">Doluluk · OCC</div><div class="v" style="font-size:20px">'+r.occ+'</div></div></div>';let rows=r.equip.map(e=>'<div class="lrow" data-path="'+[SITE.id,g.id,f.id,r.id,e.id].join('/')+'"><span class="lic">'+icon(e.kind)+'</span><div><div class="nm">'+e.code+' · '+e.name+'</div><div class="rf">'+e.ref+'</div></div><div class="reads">'+pill(e.status)+'<span class="go">'+icon('arrow',18)+'</span></div></div>').join('');return head('cpu',r.name,r.ctrl+' · Oda Kontrolcüsü',pill(r.status))+kp+sect('Bağlı Ekipman',r.equip.length+' ünite','<div class="rowlist">'+rows+'</div>');}
+function vEquip(o){const e=o.equip;if(e.kind==='ahu')return vAhuMonitor(o);if(e.kind!=='fcu'&&e.kind!=='jetfan')return head(e.kind,e.code+' · '+e.name,e.ref,pill(e.status))+sect('Durum','','<div class="card"><div class="readgrid"><div class="rcell"><div class="rl">Present Value</div><div class="rv" style="font-size:22px">'+(e.status==='alarm'?'Alarm':'Normal')+'</div></div><div class="rcell"><div class="rl">Event State</div><div class="rv" style="font-size:22px">'+stName[e.status]+'</div></div></div></div>');
+ const isJet=e.kind==='jetfan';
+ const reads=isJet?[['CO Seviyesi','CO','28','ppm'],['Fan Durumu','SAF-STS','Çalışıyor',''],['Fan Hızı','SAF-SPD','60','%'],['VSD','SAF-VSD-FLT','Uyarı','']]:[['Oda Sıcaklığı','RMTMP','22,4','°C'],['Üfleme Sıcaklığı','SATMP','18,2','°C'],['Fan Hızı','SAF-SPD','65','%'],['Fan Durumu','SAF-STS','Çalışıyor','']];
+ const rg=reads.map(r=>'<div class="rcell"><div class="rl">'+r[0]+' <span class="code">'+r[1]+'</span></div><div class="rv">'+r[2]+(r[3]?'<small> '+r[3]+'</small>':'')+'</div></div>').join('');
+ const stages=['Kapalı','Düşük','Orta','Yüksek'];const seg=stages.map(s=>'<button class="'+(s===fanStage?'on':'')+'" onclick="setStage(\''+s+'\')">'+s+'</button>').join('');
+ const points=isJet?[[e.ref+'.CO','CO Seviyesi','28 ppm','—','warn'],[e.ref+'.SAF-SPD','Fan Hızı','60 %','16','ok'],[e.ref+'.SAF-STS','Fan Durumu','Çalışıyor','—','ok'],[e.ref+'.SAF-VSD-FLT','VSD Arıza','Uyarı','—','warn'],[e.ref+'.SAF-ENB','Fan Enable','Aktif','8','ok']]:[[e.ref+'.RMTMP','Oda Sıcaklığı','22,4 °C','—','ok'],[e.ref+'.SATMP','Üfleme Sıcaklığı','18,2 °C','—','ok'],[e.ref+'.SAF-SPD','Fan Hızı','65 %','16','ok'],[e.ref+'.HTGVLV','Isıtma Vanası','0 %','16','ok'],[e.ref+'.CLGVLV','Soğutma Vanası','40 %','16','ok']];
+ const ptrows=points.map(p=>'<tr><td class="pname">'+p[0]+'</td><td>'+p[1]+'</td><td class="pval">'+p[2]+'</td><td class="pri">'+p[3]+'</td><td><span class="tstat '+p[4]+'"><span class="d"></span>'+stName[p[4]]+'</span></td></tr>').join('');
+ const valves=isJet?'':'<div class="field"><label>Isıtma Vanası <span class="code">HTGVLV</span></label><div class="barrow"><span>Konum</span><span>0 %</span></div><div class="bar"><i style="width:0%"></i></div></div><div class="field"><label>Soğutma Vanası <span class="code">CLGVLV</span></label><div class="barrow"><span>Konum</span><span>40 %</span></div><div class="bar"><i style="width:40%"></i></div></div>';
+ return head(e.kind,e.code+' · '+e.name,e.ref,pill(e.status)+'<span class="pill mode">'+icon('cpu',13)+(autoMode?'Otomatik':'Manuel')+'</span>')+'<div class="grid2"><div style="display:flex;flex-direction:column;gap:18px"><div class="card"><div class="card-h">Canlı Okuma<span class="c">gerçek zamanlı</span></div><div class="readgrid">'+rg+'</div></div><div class="card"><div class="card-h">Nokta Listesi<span class="c">'+points.length+' nokta</span></div><table class="ptbl"><thead><tr><th>Referans</th><th>Fonksiyon</th><th>Değer</th><th>Öncelik</th><th>Durum</th></tr></thead><tbody>'+ptrows+'</tbody></table></div></div><div class="card"><div class="card-h">Kontrol'+(isJet?' · Jet Fan':' · Fan Coil')+'</div><div class="card-b"><div class="override"><div class="lbl">Manuel Öncelik<small>Priority 8 · operatör komutu</small></div><div class="switch'+(autoMode?' off':'')+'" onclick="toggleMode()"><i></i></div></div><div class="field"><label>Fan Kademesi <span class="code">SAF-SPD</span></label><div class="seg">'+seg+'</div></div>'+(isJet?'':'<div class="field"><label>Oda Setpoint</label><div class="setrow"><div class="setval"><span id="spVal">'+sp.toFixed(1)+'</span><em>°C</em></div><div class="stepper"><button onclick="step(-.5)">−</button><button onclick="step(.5)">+</button></div></div></div>')+valves+'<div class="cmd" style="margin-top:22px"><button class="btn primary">'+icon('cpu',16,2)+' Komut Gönder</button><button class="btn ghost">Serbest Bırak</button></div></div></div></div>';
+}
+
+function ahuEquipOf(o){
+  if(o.equip&&o.equip.kind==='ahu')return o.equip;
+  if(o.room&&o.room.kind==='ahu')return (o.room.equip||[]).find(e=>e.kind==='ahu')||null;
+  return null;
+}
+function setTxt(id,v){const el=document.getElementById(id);if(el&&el.textContent!==v)el.textContent=v;}
+function setRange(id,v){const el=document.getElementById(id);if(!el||document.activeElement===el)return;const s=String(Math.round(v*10)/10);if(el.value!==s)el.value=s;}
+function setOn(sel,on){document.querySelectorAll(sel).forEach(b=>b.classList.toggle('on',on(b)));}
+function fmt1(n){return (Math.round(n*10)/10).toFixed(1);}
+function fmt0(n){return Math.round(n).toString();}
+
+function twinHudHtml(){
+  return '<div class="twin-temps">'+
+    '<button type="button" class="tt-card target'+(tempPicked==='target'?' on':'')+'" id="hudTarget" data-ahu="pick-target">'+
+      '<div class="tt-k">Hedeflenen iç sıcaklık</div>'+
+      '<div class="tt-v"><span id="hudTargetVal">—</span><small>°C</small></div>'+
+    '</button>'+
+    '<div class="tt-card actual">'+
+      '<div class="tt-k">Ortamın sıcaklığı</div>'+
+      '<div class="tt-v"><span id="hudActualVal">—</span><small>°C</small></div>'+
+    '</div>'+
+    '<div class="tt-card delta">'+
+      '<div class="tt-k">Sapma</div>'+
+      '<div class="tt-v"><span id="hudDevVal">—</span><small>K</small></div>'+
+    '</div>'+
+    '<div class="tt-card oat">'+
+      '<div class="tt-k" id="hudOatSeason">Dış hava</div>'+
+      '<div class="tt-v"><span id="hudOatVal">—</span><small>°C</small></div>'+
+    '</div>'+
+  '</div>';
+}
+function ahuControlFields(){
+  return ''+
+    '<div class="pf"><label>Mod <span class="code">AHU-MODE</span></label><div class="seg"><button data-ahu="mode" data-val="auto">Otomatik</button><button data-ahu="mode" data-val="manual">El</button><button data-ahu="mode" data-val="off">Kapalı</button></div><div class="hint">Otomatik: hedefe göre kendi ayarlar. El: motor, vana, taze hava serbest.</div></div>'+
+    '<div class="pf"><label>Sezon <span class="code">SEASON</span></label><div class="seg"><button data-ahu="season" data-val="winter">Kış</button><button data-ahu="season" data-val="summer">Yaz</button></div><div class="hint" id="seasonHint">Dış hava senaryosu.</div></div>'+
+    '<div class="pf full sect-line"><label>İç sıcaklık</label></div>'+
+    '<div class="pf'+(tempPicked==='target'?' picked':'')+'" id="pfTarget" data-ahu="pick-target"><label>Hedeflenen iç sıcaklık <span class="code">RMT-SP</span></label><div class="setrow"><div class="setval"><span id="valRoomSp">—</span><em>°C</em></div><div class="stepper"><button data-ahu="sp" data-key="roomSp" data-d="-0.5">−</button><button data-ahu="sp" data-key="roomSp" data-d="0.5">+</button></div></div><div class="hint">Konfor hedefi. İşaretleyip Otomatik ayarla dendiğinde sistem buna gider.</div></div>'+
+    '<div class="pf"><label>Ortamın sıcaklığı <span class="code">RMTMP</span></label><div class="setrow"><div class="setval"><span id="valRoomNow">—</span><em>°C</em></div><div class="stepper"><button data-ahu="now" data-d="-0.5">−</button><button data-ahu="now" data-d="0.5">+</button></div></div><div class="hint">Ölçülen ortam sıcaklığı. Deneme için buradan da değiştirilir.</div></div>'+
+    '<div class="pf full"><button class="btn primary" data-ahu="autoadjust">Otomatik ayarla</button><div class="hint" style="margin-top:8px">Hedeflenen iç sıcaklığı alır; motor ve vanaları kendisi sürer.</div></div>'+
+    '<div class="pf full sect-line"><label>El menüsü</label></div>'+
+    '<div class="pf full"><div class="el-menu" id="elMenu">'+
+      '<div class="el-banner" id="elBanner">El moda geçince motor, vanalar ve taze hava açılır.</div>'+
+      '<div><label>Motor <span class="code">SAF-STS</span></label><div class="seg" style="margin-top:8px"><button data-ahu="fan" data-val="1">Start</button><button data-ahu="fan" data-val="0">Stop</button></div><div class="hint" style="margin-top:6px">Fan motorunu aç / kapa.</div></div>'+
+      '<div><label>Motor hızı · VFD <span class="code">SAF-SPD</span></label><div class="barrow" style="margin-top:8px"><span>Komut</span><span id="valFanSpeed">—</span></div><input class="twin-range" id="rngFanSpeed" type="range" min="0" max="100" step="1"></div>'+
+      '<div><label>Isıtma vanası · sıcak su <span class="code">HTGVLV</span></label><div class="barrow" style="margin-top:8px"><span>Konum</span><span id="valHeat">—</span></div><div class="bar heat"><i id="barHeat" style="width:0"></i></div><input class="twin-range" id="rngHeat" type="range" min="0" max="100" step="1"></div>'+
+      '<div><label>Soğutma vanası · soğuk su <span class="code">CLGVLV</span></label><div class="barrow" style="margin-top:8px"><span>Konum</span><span id="valCool">—</span></div><div class="bar cool"><i id="barCool" style="width:0"></i></div><input class="twin-range" id="rngCool" type="range" min="0" max="100" step="1"></div>'+
+      '<div><label>Dışarıdan gelen hava <span class="code">OADMP</span></label><div class="barrow" style="margin-top:8px"><span>Taze hava</span><span id="valOA">—</span></div><div class="bar"><i id="barOA" style="width:0"></i></div><input class="twin-range" id="rngOA" type="range" min="0" max="100" step="1"><div class="hint" id="oaHint">Taze hava damperi.</div></div>'+
+      '<div><label>Egzoz <span class="code">EADMP</span></label><div class="barrow" style="margin-top:8px"><span>Egzoz</span><span id="valEA">—</span></div><input class="twin-range" id="rngEA" type="range" min="0" max="100" step="1"></div>'+
+    '</div></div>'+
+    '<div class="pf full"><div class="cmd"><button class="btn ghost" data-ahu="release">Serbest Bırak</button><button class="btn ghost" data-ahu="ack">Alarmı Onayla</button></div></div>';
+}
+
+function ahuPointRows(ref,twin){
+  const c=twin?twin.cmd:null,m=twin?twin.mon:null,a=twin?twin.alarm:null;
+  const rows=[
+    [ref+'.SATMP','Üfleme Sıcaklığı',m?fmt1(m.supplyTemp)+' °C':'—','—','ok'],
+    [ref+'.SAT-SP','Üfleme Setpoint',c?fmt1(c.supplySp)+' °C':'—','16','ok'],
+    [ref+'.RMTMP','Ortamın sıcaklığı',m?fmt1(m.roomTemp)+' °C':'—','—','ok'],
+    [ref+'.OAT','Dış Hava',m?fmt1(m.outsideTemp)+' °C':'—','—','ok'],
+    [ref+'.SAF-SPD','Fan Hızı',m?fmt0(m.fanActual)+' %':'—','16','ok'],
+    [ref+'.SAF-STS','Fan Durumu',c&&m&&c.fanOn&&m.fanActual>3?'Çalışıyor':'Durdu','8','ok'],
+    [ref+'.HTGVLV','Isıtma Vanası',c?fmt0(c.heatValve)+' %':'—','16','ok'],
+    [ref+'.CLGVLV','Soğutma Vanası',c?fmt0(c.coolValve)+' %':'—','16','ok'],
+    [ref+'.AIRFL','Hava Debisi',m?fmt0(m.airflow)+' m³/h':'—','—','ok'],
+    [ref+'.DSP','Kanal Basıncı',m?fmt0(m.ductPa)+' Pa':'—','—','ok'],
+    [ref+'.FLT-DP','Filtre',m?(m.filterDirt>75?'Değiştir':m.filterDirt>35?'Kirli':'Temiz'):'—','—',m&&m.filterDirt>35?'warn':'ok'],
+    [ref+'.FROST','Donma Koruması',a&&a.frost?'Alarm':'Normal','—',a&&a.frost?'alarm':'ok']
+  ];
+  return rows.map(p=>'<tr><td class="pname">'+p[0]+'</td><td>'+p[1]+'</td><td class="pval">'+p[2]+'</td><td class="pri">'+p[3]+'</td><td><span class="tstat '+p[4]+'"><span class="d"></span>'+stName[p[4]]+'</span></td></tr>').join('');
+}
+
+function vAhuMonitor(o){
+  const e=o.equip;
+  const reads=[
+    ['Üfleme Gerçek','SATMP','mSupply','°C'],
+    ['Ortamın sıcaklığı','RMTMP','mRoom','°C'],
+    ['Fan Hızı','SAF-SPD','mFan','%'],
+    ['Anlık Güç','kW','mKw','kW']
+  ];
+  const rg=reads.map(r=>'<div class="rcell"><div class="rl">'+r[0]+' <span class="code">'+r[1]+'</span></div><div class="rv" id="'+r[2]+'">—<small> '+r[3]+'</small></div></div>').join('');
+  return '<div id="ahuMonRoot">'+
+    head(e.kind,e.code+' · '+e.name,e.ref,'<span class="pill mode" id="ahuModePill">Otomatik</span><span class="pill ok" id="ahuStatusPill"><span class="d"></span>Normal</span>')+
+    '<div class="canvasbox" style="margin-bottom:18px"><div class="canvasbar">'+icon('ahu',14)+' Dijital İkiz · 3D<span class="fn" id="twinBadge">NORMAL / OTO</span></div><div class="canvas twin3d compact" id="twinViewport">'+twinHudHtml()+'<div class="twin-status" id="twinStatus">Model yükleniyor…</div></div></div>'+
+    '<div class="kpis" style="grid-template-columns:repeat(4,1fr)"><div class="kpi"><div class="k">Üfleme · SATMP</div><div class="v" id="kpiSat">—<small>°C</small></div></div><div class="kpi"><div class="k">Ortam sapması</div><div class="v" id="kpiDev">—<small>K</small></div></div><div class="kpi"><div class="k">Debi</div><div class="v" id="kpiAir">—<small>m³/h</small></div></div><div class="kpi"><div class="k">EUI</div><div class="v" id="kpiEui">—<small>kWh/m²·yıl</small></div></div></div>'+
+    '<div class="grid2"><div style="display:flex;flex-direction:column;gap:18px"><div class="card"><div class="card-h">Canlı Okuma<span class="c">dijital ikiz</span></div><div class="readgrid">'+rg+'</div></div><div class="card"><div class="card-h">Nokta Listesi<span class="c">12 nokta</span></div><table class="ptbl"><thead><tr><th>Referans</th><th>Fonksiyon</th><th>Değer</th><th>Öncelik</th><th>Durum</th></tr></thead><tbody id="ahuPointBody">'+ahuPointRows(e.ref)+'</tbody></table></div></div><div class="card"><div class="card-h">Kontrol · AHU</div><div class="card-b">'+ahuControlFields()+'</div></div></div></div>';
+}
+
+function defaultAhuOverlays(e){
+  return [];
+}
+
+function currentAhuRef(){
+  const e=ahuEquipOf(resolve(currentPath));
+  return e&&e.ref?e.ref:'CAMPUS.B1.AIR.AHU02.SAF';
+}
+function pointMeta(ref){
+  const tag=(String(ref||'').split('.').pop()||'').toUpperCase();
+  const map={
+    'SAF-SPD':{metric:'fan',unit:'%',label:'Fan Hızı'},
+    'SAF-STS':{metric:'fanSts',unit:'',label:'Fan Durumu'},
+    'SATMP':{metric:'supply',unit:'°C',label:'Üfleme'},
+    'SAT-SP':{metric:'supplySp',unit:'°C',label:'Üfleme SP'},
+    'RMTMP':{metric:'actual',unit:'°C',label:'Ortamın sıcaklığı'},
+    'RMT-SP':{metric:'target',unit:'°C',label:'Hedeflenen iç sıcaklık'},
+    'OAT':{metric:'oat',unit:'°C',label:'Dış Hava'},
+    'HTGVLV':{metric:'heat',unit:'%',label:'Isıtma Vanası'},
+    'CLGVLV':{metric:'cool',unit:'%',label:'Soğutma Vanası'},
+    'OADMP':{metric:'oa',unit:'%',label:'Taze Hava'},
+    'EADMP':{metric:'ea',unit:'%',label:'Egzoz'},
+    'AIRFL':{metric:'air',unit:'m³/h',label:'Debi'},
+    'DSP':{metric:'pa',unit:'Pa',label:'Kanal Basıncı'}
+  };
+  return map[tag]||null;
+}
+function liveFromTwin(metric,twin){
+  if(!twin||!metric)return '—';
+  const c=twin.cmd,m=twin.mon;
+  if(metric==='fan')return fmt0(m.fanActual);
+  if(metric==='fanSts')return (c.fanOn&&m.fanActual>3)?'Çalışıyor':'Durdu';
+  if(metric==='supply')return fmt1(m.supplyTemp);
+  if(metric==='supplySp')return fmt1(c.supplySp);
+  if(metric==='actual')return fmt1(m.roomTemp);
+  if(metric==='target')return fmt1(c.roomSp);
+  if(metric==='oat')return fmt1(m.outsideTemp);
+  if(metric==='heat')return fmt0(c.heatValve);
+  if(metric==='cool')return fmt0(c.coolValve);
+  if(metric==='oa')return fmt0(c.damperOA);
+  if(metric==='ea')return fmt0(c.damperEA);
+  if(metric==='air')return fmt0(m.airflow);
+  if(metric==='pa')return fmt0(m.ductPa);
+  return '—';
+}
+function ahuPointCatalog(){
+  const base=currentAhuRef();
+  const twin=window.AHUTwin?window.AHUTwin.getState():null;
+  return ['SAF-SPD','SAF-STS','SATMP','SAT-SP','RMTMP','RMT-SP','OAT','HTGVLV','CLGVLV','OADMP','EADMP','AIRFL','DSP'].map(tag=>{
+    const meta=pointMeta(tag);
+    const val=liveFromTwin(meta.metric,twin);
+    return [base+'.'+tag, meta.label+' · '+tag, val+(meta.unit?' '+meta.unit:''), meta];
+  });
+}
+function suggestedRef(type,lbl){
+  const eq=resolve(currentPath).equip;
+  if(eq&&eq.kind!=='ahu'){
+    const tag=type==='jetfan'?'SAF-SPD':lbl==='CO'?'CO':lbl==='Sıcaklık'?'RMTMP':'';
+    const p=tag&&equipPointCatalog(eq).find(x=>x[0]===eq.ref+'.'+tag);
+    return p?p[0]:'';
+  }
+  const base=currentAhuRef();
+  if(type==='jetfan'||type==='ahu'||lbl==='Fan')return base+'.SAF-SPD';
+  if(type==='valve'||lbl==='Vana')return base+'.HTGVLV';
+  if(type==='damper')return base+'.OADMP';
+  if(type==='sensor'&&lbl==='Sıcaklık')return base+'.RMTMP';
+  if(type==='sensor'&&lbl==='Nem')return base+'.RMTMP';
+  if(type==='valuebox'||type==='gauge'||type==='setval')return base+'.SATMP';
+  return '';
+}
+function applyBind(o,ref){
+  o.bound=true; o.ref=ref;
+  const eq=resolve(currentPath).equip;
+  if(eq&&eq.kind!=='ahu'){
+    // AHU dışındaki ekipmanın değeri kendi nokta listesinden gelir.
+    const p=equipPointCatalog(eq).find(x=>x[0]===ref);
+    if(p){ const v=p[2].split(' '); o.label=p[1].split(' · ')[0]; o.val=v[0]; o.unit=v[1]||''; }
+    return;
+  }
+  const meta=pointMeta(ref);
+  if(meta){ o.metric=meta.metric; o.unit=meta.unit; o.label=meta.label; }
+  const twin=window.AHUTwin?window.AHUTwin.getState():null;
+  if(twin&&o.metric) o.val=liveFromTwin(o.metric,twin);
+}
+function clearSel(){selId=null;document.querySelectorAll('.obj').forEach(el=>el.classList.remove('sel'));renderProps();}
+
+function renderAhuTwinProps(){
+  const box=document.getElementById('propsbox'); if(!box)return;
+  const o=resolve(currentPath);
+  const e=ahuEquipOf(o)||(o.equip||{code:'AHU',ref:'CAMPUS.AHU',name:'Air Handling Unit'});
+  const twin=window.AHUTwin?window.AHUTwin.getState():null;
+  box.innerHTML=
+    '<div class="propshdr"><span class="pt">'+e.code+'</span><span class="pr">'+e.ref+'</span><div class="ptabs"><button class="ptab '+(propsTab==='props'?'on':'')+'" onclick="setTab(\'props\')">Özellikler</button><button class="ptab '+(propsTab==='bind'?'on':'')+'" onclick="setTab(\'bind\')">Bağlantı</button><button class="ptab '+(propsTab==='style'?'on':'')+'" onclick="setTab(\'style\')">Stil</button></div></div>'+
+    '<div class="propsbody twin-props">'+
+      (propsTab==='bind'
+        ? '<div class="pf full"><label>Object Reference · canlı noktalar</label><div class="inp mono">'+e.ref+'</div></div><div class="pf full"><table class="ptbl"><thead><tr><th>Referans</th><th>Fonksiyon</th><th>Değer</th><th>Öncelik</th><th>Durum</th></tr></thead><tbody id="ahuPointBody">'+ahuPointRows(e.ref,twin)+'</tbody></table></div>'
+        : propsTab==='style'
+        ? '<div class="pf"><label>Sahne</label><div class="inp">Koyu gri · #1a1a1a</div></div><div class="pf"><label>Kamera</label><div class="inp">Orbit · damping 0.08</div></div><div class="pf full"><button class="btn ghost" data-ahu="resetcam" style="width:100%">Kamerayı modele sığdır</button></div>'
+        : ahuControlFields())+
+    '</div>';
+}
+
+function syncAhuOverlays(twin){
+  const cur=resolve(currentPath).equip; if(cur&&cur.kind!=='ahu')return;
+  const now=performance.now();
+  if(now-overlaySyncAt<220)return;
+  overlaySyncAt=now;
+  objs.forEach(o=>{
+    if(!o.bound&&!o.metric)return;
+    if(!o.metric&&o.ref){const meta=pointMeta(o.ref); if(meta)o.metric=meta.metric;}
+    if(!o.metric)return;
+    o.val=liveFromTwin(o.metric,twin);
+    refreshObj(o);
+    const live=document.getElementById('pfLive');
+    if(live&&o.id===selId)live.textContent=o.val+(o.unit?' '+o.unit:'');
+  });
+  const body=document.getElementById('ahuPointBody');
+  const eq=ahuEquipOf(resolve(currentPath));
+  if(body&&eq)body.innerHTML=ahuPointRows(eq.ref,twin);
+}
+
+function syncAhuUi(twin,badge){
+  if(!twin)return;
+  const c=twin.cmd,m=twin.mon;
+  setTxt('valFanSpeed',fmt0(c.fanSpeed)+' %');
+  setTxt('valRoomSp',fmt1(c.roomSp));
+  setTxt('valRoomNow',fmt1(m.roomTemp));
+  setTxt('valHeat',fmt0(c.heatValve)+' %');
+  setTxt('valCool',fmt0(c.coolValve)+' %');
+  setTxt('valOA',fmt0(c.damperOA)+' %');
+  setTxt('valEA',fmt0(c.damperEA)+' %');
+  setRange('rngFanSpeed',c.fanSpeed);
+  setRange('rngHeat',c.heatValve);
+  setRange('rngCool',c.coolValve);
+  setRange('rngOA',c.damperOA);
+  setRange('rngEA',c.damperEA);
+  const heat=document.getElementById('barHeat'),cool=document.getElementById('barCool'),oa=document.getElementById('barOA');
+  if(heat)heat.style.width=c.heatValve+'%';
+  if(cool)cool.style.width=c.coolValve+'%';
+  if(oa)oa.style.width=c.damperOA+'%';
+  const lock=c.mode!=='manual';
+  ['rngFanSpeed','rngHeat','rngCool','rngOA','rngEA'].forEach(id=>{const el=document.getElementById(id);if(el)el.disabled=lock;});
+  const elMenu=document.getElementById('elMenu'); if(elMenu)elMenu.classList.toggle('locked',lock);
+  const elBanner=document.getElementById('elBanner'); if(elBanner)elBanner.textContent=lock?'El moda geçince motor, vanalar ve taze hava açılır.':'El · motor, vanalar ve taze hava serbest.';
+  const hudT=document.getElementById('hudTargetVal'); if(hudT)hudT.textContent=fmt1(c.roomSp);
+  const hudA=document.getElementById('hudActualVal'); if(hudA)hudA.textContent=fmt1(m.roomTemp);
+  const roomDev=m.roomTemp-c.roomSp;
+  const hudD=document.getElementById('hudDevVal'); if(hudD)hudD.textContent=(roomDev>=0?'+':'')+fmt1(roomDev);
+  const hudCard=document.getElementById('hudTarget'); if(hudCard)hudCard.classList.toggle('on',tempPicked==='target');
+  const pfT=document.getElementById('pfTarget'); if(pfT)pfT.classList.toggle('picked',tempPicked==='target');
+  const seasonName=c.season==='winter'?'Kış':'Yaz';
+  const oat=fmt1(m.outsideTemp);
+  setTxt('hudOatVal',oat);
+  setTxt('hudOatSeason','Dış hava · '+seasonName);
+  setTxt('seasonHint',seasonName+' senaryosu · dışarının derecesi '+oat+' °C');
+  const oaHeld=c.mode==='auto'&&c.season==='winter'&&(c.roomSp-m.roomTemp>0.25||c.heatValve>8);
+  const oaHint=document.getElementById('oaHint');
+  if(oaHint){
+    oaHint.textContent=oaHeld
+      ?('Taze hava kısıldı · kış senaryosu, dışarı '+oat+' °C. Isıtmayı yemesin diye minimuma iner.')
+      :(seasonName+' senaryosu · dışarının derecesi '+oat+' °C'+(c.season==='winter'?'. Açarsan ortam soğur.':'.'));
+  }
+  setOn('[data-ahu="mode"]',b=>b.dataset.val===c.mode);
+  setOn('[data-ahu="fan"]',b=>(b.dataset.val==='1')===c.fanOn);
+  setOn('[data-ahu="season"]',b=>b.dataset.val===c.season);
+  setOn('[data-ahu="occ"]',b=>(b.dataset.val==='1')===c.occupied);
+  const sch=document.getElementById('btnSched'); if(sch)sch.classList.toggle('on',c.scheduleOn);
+  if(badge){
+    setTxt('twinBadge',badge.text);
+    const pill=document.getElementById('ahuStatusPill');
+    if(pill){pill.className='pill '+(badge.level==='ok'?'ok':badge.level==='alarm'?'alarm':'warn');pill.innerHTML='<span class="d"></span>'+badge.text;}
+    const mp=document.getElementById('ahuModePill');
+    if(mp)mp.textContent=c.mode==='auto'?'Otomatik':c.mode==='manual'?'Manuel':'Kapalı';
+  }
+  const sat=fmt1(m.supplyTemp);
+  setTxt('kpiSat',sat);
+  const kpiSat=document.getElementById('kpiSat'); if(kpiSat)kpiSat.innerHTML=sat+'<small>°C</small>';
+  const dev=m.roomTemp-c.roomSp;
+  const kpiDev=document.getElementById('kpiDev'); if(kpiDev)kpiDev.innerHTML=(dev>=0?'+':'')+fmt1(dev)+'<small>K</small>';
+  const kpiAir=document.getElementById('kpiAir'); if(kpiAir)kpiAir.innerHTML=fmt0(m.airflow)+'<small>m³/h</small>';
+  const kpiEui=document.getElementById('kpiEui'); if(kpiEui)kpiEui.innerHTML=fmt1(m.eui)+'<small>kWh/m²·yıl</small>';
+  const mSupply=document.getElementById('mSupply'); if(mSupply)mSupply.innerHTML=sat+'<small> °C</small>';
+  const mRoom=document.getElementById('mRoom'); if(mRoom)mRoom.innerHTML=fmt1(m.roomTemp)+'<small> °C</small>';
+  const mFan=document.getElementById('mFan'); if(mFan)mFan.innerHTML=fmt0(m.fanActual)+'<small> %</small>';
+  const mKw=document.getElementById('mKw'); if(mKw)mKw.innerHTML=fmt1(m.instKw)+'<small> kW</small>';
+  syncAhuOverlays(twin);
+}
+
+function handleAhuEvent(e){
+  const api=window.AHUTwin; if(!api)return;
+  const range=e.target.closest('.twin-range');
+  if(range){
+    const map={rngFanSpeed:'fanSpeed',rngHeat:'heatValve',rngCool:'coolValve',rngOA:'damperOA',rngEA:'damperEA'};
+    if(map[range.id]) api.setCmd(map[range.id], Number(range.value));
+    return;
+  }
+  const t=e.target.closest('[data-ahu]');
+  if(!t)return;
+  const kind=t.dataset.ahu;
+  if(kind==='mode') api.setCmd('mode', t.dataset.val);
+  else if(kind==='fan') api.setCmd('fanOn', t.dataset.val==='1');
+  else if(kind==='season') api.setCmd('season', t.dataset.val);
+  else if(kind==='occ') api.setCmd('occupied', t.dataset.val==='1');
+  else if(kind==='sched') api.setCmd('scheduleOn', !api.getState().cmd.scheduleOn);
+  else if(kind==='pick-target'){ tempPicked='target'; syncAhuUi(api.getState(), api.badge()); }
+  else if(kind==='sp'){
+    const key=t.dataset.key; const d=Number(t.dataset.d);
+    const cur=api.getState().cmd[key];
+    const next=Math.max(12,Math.min(32,cur+d));
+    api.setCmd(key, next);
+    if(key==='roomSp') tempPicked='target';
+  }
+  else if(kind==='now'){
+    const d=Number(t.dataset.d);
+    const cur=api.getState().mon.roomTemp;
+    api.setMon('roomTemp', Math.max(8,Math.min(36,cur+d)));
+  }
+  else if(kind==='autoadjust'){
+    tempPicked='target';
+    api.autoAdjust();
+    toast('Otomatik ayar · hedef '+fmt1(api.getState().cmd.roomSp)+' °C');
+  }
+  else if(kind==='release'){ api.release(); toast('El bırakıldı · Otomatik (Priority 16)'); }
+  else if(kind==='ack'){ api.ack(); toast('Alarm onaylandı'); }
+  else if(kind==='resetcam'){ api.resetCamera(); toast('Kamera modele sığdırıldı'); }
+}
+
+function wireAhuView(){
+  ahuTwinView=true;
+  const vp=document.getElementById('twinViewport');
+  const api=window.AHUTwin;
+  if(api){
+    if(vp){
+      api.mount(vp,{onStatus:function(msg){setTxt('twinStatus',msg);}});
+    } else {
+      api.unmount();
+    }
+    api.onTick(syncAhuUi);
+    syncAhuUi(api.getState(), api.badge());
+  }
+  const host=document.getElementById('propsbox')||document.getElementById('ahuMonRoot');
+  if(host && host.dataset.ahuWired!=='1'){
+    host.dataset.ahuWired='1';
+    host.addEventListener('click', handleAhuEvent);
+    host.addEventListener('input', handleAhuEvent);
+  }
+  if(vp && vp.dataset.ahuWired!=='1'){
+    vp.dataset.ahuWired='1';
+    vp.addEventListener('click', handleAhuEvent);
+  }
+}
+
+/* ===== MÜHENDİSLİK EDİTÖRÜ ===== */
+const PALETTE=[
+ ['Ekipman',[['jetfan','Fan'],['damper','Damper'],['valve','Vana'],['pump','Pompa'],['ahu','AHU'],['snow','Chiller']]],
+ ['Sensör',[['sensor','Sıcaklık'],['sensor','Nem'],['sensor','CO'],['gauge','Basınç']]],
+ ['Gösterge',[['valuebox','Değer'],['gauge','Gauge'],['trend','Trend'],['label','Etiket']]],
+ ['Kontrol',[['button','Buton'],['slider','Slider'],['toggle','Toggle'],['setval','Setpoint']]],
+ ['Statik',[['text','Metin'],['rect','Kutu'],['image','Görsel']]]
+];
+let objs=[], selId=null, oidc=0, propsTab='props';
+
+function defaultObjs(e){
+ if(e.kind!=='jetfan'&&e.kind!=='fcu') return [{id:'o1',type:'valuebox',label:e.code,ref:e.ref+'.STS',val:stName[e.status]||'Normal',unit:'',x:60,y:70,w:200,h:110,bound:true}];
+ // yerleştirilmiş ana ekipman (fanın kendisi) + örnek bir bağlı değer kutusu
+ return [
+  {id:'o1',type:e.kind,label:e.code,ref:e.ref+'.SAF-SPD',val:e.kind==='fcu'?'65':'60',unit:'%',x:60,y:70,w:220,h:150,bound:true,main:true},
+  e.kind==='fcu'
+   ? {id:'o2',type:'valuebox',label:'Oda Sıcaklığı',ref:e.ref+'.RMTMP',val:'22,4',unit:'°C',x:330,y:110,w:150,h:96,bound:true}
+   : {id:'o2',type:'valuebox',label:'CO Seviyesi',ref:e.ref+'.CO',val:'28',unit:'ppm',x:330,y:110,w:150,h:96,bound:true},
+ ];
+}
+function objInner(o){
+ let body;
+ const valHtml='<div class="ov">'+(o.val||'—')+(o.unit?'<small> '+o.unit+'</small>':'')+'</div>';
+ if(o.main||o.type==='jetfan'||o.type==='ahu'){
+  body='<div class="ob fan-ind">'+jetfanSVG()+(o.bound?valHtml:'<div class="unbound">bağlanmadı</div>')+'</div>';
+ } else if(o.type==='valuebox'||o.type==='gauge'||o.type==='sensor'||o.type==='setval'){
+  body='<div class="ob">'+(o.bound?valHtml:'<div class="unbound">bağlanmadı</div>')+'</div>';
+ } else if(o.type==='trend'){
+  body='<div class="ob">'+icon('trend',30)+(o.bound?valHtml:'')+'</div>';
+ } else if(o.type==='text'||o.type==='label'){
+  body='<div class="ob" style="color:var(--ink-700);font-weight:600">'+(o.label)+'</div>';
+ } else {
+  body='<div class="ob">'+icon(o.type==='setval'?'slider':o.type,30)+(o.bound?valHtml:'<div class="unbound" style="margin-top:8px">bağlanmadı</div>')+'</div>';
+ }
+ return '<div class="oh">'+icon(o.type==='setval'?'slider':o.type,13)+' '+o.label+'<span class="code">'+(o.bound?o.ref.split('.').pop():'—')+'</span></div>'+body;
+}
+function jetfanSVG(){return '<svg width="150" height="96" viewBox="0 0 150 96" fill="none" stroke="var(--accent-700)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="18" y="26" width="114" height="44" rx="8"/><path d="M18 34h114M18 62h114"/><circle cx="75" cy="48" r="15"/><circle cx="75" cy="48" r="3" fill="var(--accent)" stroke="none"/><path d="M75 36c-3 5-3 7 0 12M75 60c3-5 3-7 0-12M63 48c5-3 7-3 12 0M87 48c-5 3-7 3-12 0"/><path d="M8 48h8M134 48h8" stroke="var(--accent)" stroke-dasharray="2 3"/><path d="M30 20v-6M120 20v-6M30 76v6M120 76v6"/></svg>';}
+
+function renderCanvas(){
+ return objs.map(o=>'<div class="obj'+(o.id===selId?' sel':'')+(o.main?'':'')+'" data-oid="'+o.id+'" style="left:'+o.x+'px;top:'+o.y+'px;width:'+o.w+'px;height:'+o.h+'px">'+objInner(o)+'</div>').join('');
+}
+function pageEquip(o){
+ if(o.equip&&(!o.page||o.equip.kind==='ahu'))return o.equip;
+ const a=ahuEquipOf(o); if(a)return a;
+ return {kind:'ahu',code:(o.page&&o.page.name)||'AHU',name:(o.page&&o.page.modelName)||'Air Handling Unit',ref:'CAMPUS.B1.AIR.AHU02.SAF',status:'ok'};
+}
+function vEngineer(o, empty){
+ const e=pageEquip(o);
+ const ahu=!empty && e.kind==='ahu';
+ objs=ahu?defaultAhuOverlays(e):(empty?[]:defaultObjs(e)); selId=ahu||empty?null:'o1';
+ let pal='<div class="ai"><button class="aibtn" id="aiBtn"><span class="spark">'+icon('spark',16,1.6)+'</span> AI ile düzenle</button><div class="aipanel" id="aiPanel"><div class="q">Ne yapmak istiyorsun?</div><div class="ai-log" id="aiLog"></div><a class="ai-file" id="aiFile" href="./AHU_02_points.csv" download><span>'+icon('save',16)+'</span><span id="aiFileName">AHU_02_points.csv<small>CSV eklenti · 13 nokta</small></span></a><textarea class="aiinput" id="aiInput" placeholder="Örn: Bu fana bir CO sensörü ekle ve alarm eşiği tanımla…"></textarea><div class="aichips"><span class="aichip">Trend grafiği ekle</span><span class="aichip">CO sensörü ekle</span><span class="aichip">Sayfayı 2 kolona böl</span><span class="aichip">Bu objeyi noktaya bağla</span></div><div class="ai-prog" id="aiProg"><div class="ai-bar"><i id="aiBar"></i></div><div class="ai-step" id="aiStep">Hazırlanıyor…</div></div><button class="aisend" id="aiSend">Gönder</button></div></div>';
+ pal+='<div class="psearch">'+icon('chevron',0)+'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4-4"/></svg><input placeholder="Obje ara… sürükle veya tıkla"></div>';
+ pal+='<div class="plist">';
+ PALETTE.forEach(cat=>{pal+='<div class="pcat">'+cat[0]+'</div><div class="ptiles">'+cat[1].map(t=>'<div class="ptile" data-add="'+t[0]+'" data-lbl="'+t[1]+'"><div class="tg">'+icon(t[0]==='setval'?'slider':t[0],18)+'</div><div class="tl">'+t[1]+'</div></div>').join('')+'</div>';});
+ pal+='</div>';
+ const canvasInner=empty
+  ? '<div class="canvas twin3d" id="twinViewport"><div class="empty-page"><b>Boş grafik sayfası</b>Kanvas hazır · sağdaki AI ile 3D model üretilecek</div></div>'
+  : ahu
+  ? '<div class="canvas twin3d" id="twinViewport">'+twinHudHtml()+'<div class="twin-status" id="twinStatus">Model yükleniyor…</div><div class="twin-overlays" id="canvas">'+renderCanvas()+'</div></div>'
+  : '<div class="canvas" id="canvas">'+renderCanvas()+'</div>';
+ const canvasBar=empty
+  ? icon('image',14)+' Grafik Sayfası<span class="fn">'+(o.page?o.page.name:'Yeni sayfa')+'</span>'
+  : ahu
+  ? icon('ahu',14)+' Dijital İkiz · 3D<span class="fn" id="twinBadge">NORMAL / OTO</span>'
+  : icon('image',14)+' Grafik Sayfası<span class="fn">'+e.ref+'.page</span>';
+
+ return ''+
+ '<div class="etoolbar"><button class="etool on" title="Seç">'+icon('cursor',18)+'</button><button class="etool" title="Izgaraya hizala">'+icon('grid',18)+'</button><div class="esep"></div><button class="etool" title="Geri al">'+icon('undo',18)+'</button><button class="etool" title="İleri al">'+icon('redo',18)+'</button><div class="grow"></div>'+
+   '<div class="menu" id="tplMenu"><button class="esave" id="tplBtn" style="background:#fff;color:var(--ink-700);border:1px solid var(--line)">'+icon('image',15,1.8)+' Şablon</button><div class="dd" id="tplDD">'+
+     '<div class="ddi" data-tpl="ahu"><div class="di">'+icon('ahu',16)+'</div><div>AHU grafik kalıbı<small>Fan + ısıtma/soğutma + damper</small></div></div>'+
+     '<div class="ddi" data-tpl="fcu"><div class="di">'+icon('fcu',16)+'</div><div>FCU grafik kalıbı<small>Fan + vana + oda sensörü</small></div></div>'+
+     '<div class="ddi" data-tpl="jetfan"><div class="di">'+icon('jetfan',16)+'</div><div>Jet Fan kalıbı<small>Fan + CO sensörü + VSD</small></div></div>'+
+   '</div></div>'+
+   '<button class="esave" id="impBtn" style="background:#fff;color:var(--ink-700);border:1px solid var(--line);margin-left:6px">'+icon('trend',15,1.8)+' İçe Aktar</button>'+
+   '<span class="ezoom" style="margin-left:10px">100%</span><div class="esep"></div><button class="esave" style="margin-left:6px">'+icon('save',15,1.8)+' Kaydet</button></div>'+
+ '<div class="editor"><div class="ecenter">'+
+   '<div class="canvasbox"><div class="canvasbar">'+canvasBar+'</div>'+canvasInner+'</div>'+
+   '<div class="propsbox" id="propsbox"></div>'+
+ '</div><div class="palette">'+pal+'</div></div>';
+}
+
+function renderOverlayProps(){
+ const o=objs.find(x=>x.id===selId); const box=document.getElementById('propsbox'); if(!box||!o)return;
+ const bind = o.bound
+   ? '<div class="bindrow"><div class="inp mono">'+o.ref+'</div><button class="bindbtn warn" onclick="unbind()">Çöz</button></div>'
+   : '<div class="bindrow"><div class="inp mono" style="color:var(--fault)">— bağlanmadı</div><button class="bindbtn" onclick="bindObj()">Nokta Bağla</button></div>';
+ box.innerHTML=
+  '<div class="propshdr"><span class="pt">'+o.label+'</span><span class="pr">'+(o.bound?o.ref:o.type)+'</span><div class="ptabs"><button class="ptab '+(propsTab==='props'?'on':'')+'" onclick="setTab(\'props\')">Özellikler</button><button class="ptab '+(propsTab==='bind'?'on':'')+'" onclick="setTab(\'bind\')">Bağlantı</button><button class="ptab" onclick="clearSel()">AHU</button></div></div>'+
+  '<div class="propsbody">'+
+   (propsTab==='bind'
+     ? '<div class="pf full"><label>Object Reference</label>'+bind+'</div><div class="pf"><label>Öncelik</label><div class="inp">16</div></div><div class="pf"><label>Kaynak</label><div class="inp">Dijital ikiz · canlı</div></div>'
+     : '<div class="pf"><label>Ad</label><div class="inp">'+o.label+'</div></div><div class="pf"><label>Tür</label><div class="inp">'+o.type+'</div></div><div class="pf full"><label>Object Reference</label>'+bind+'</div><div class="pf"><label>Konum X · Y</label><div class="inp mono" id="pfxy">'+Math.round(o.x)+' · '+Math.round(o.y)+'</div></div><div class="pf"><label>Canlı değer</label><div class="inp" id="pfLive">'+(o.val||'—')+(o.unit?' '+o.unit:'')+'</div></div><div class="pf full"><div class="hint">Referans, seçili AHU’nun gerçek noktalarından gelir. Kanvasta sürükleyerek yerini değiştir.</div></div>')+
+  '</div>';
+}
+function renderProps(){
+ const pg=resolve(currentPath).page;
+ if(pg&&!pg.ready){
+  const box=document.getElementById('propsbox'); if(!box)return;
+  box.innerHTML='<div class="propshdr"><span class="pt">'+pg.name+'</span><span class="pr">boş sayfa</span></div><div class="propsbody"><div class="pf full"><div class="hint">Kanvas boş. Sağdaki <b>AI ile düzenle</b> komutu onaylanınca 3D AHU modeli ve CSV referansları bu sayfaya bağlanır.</div></div></div>';
+  return;
+ }
+ if(ahuTwinView){
+  if(selId&&objs.find(x=>x.id===selId)){renderOverlayProps();return;}
+  renderAhuTwinProps();
+  return;
+ }
+ const o=objs.find(x=>x.id===selId); const box=document.getElementById('propsbox'); if(!box)return;
+ if(!o){box.innerHTML='<div class="propshdr"><span class="pt">Seçili obje yok</span></div><div class="propsbody"><div class="pf full"><div class="inp" style="background:#fff;border:none;color:var(--ink-400)">Kanvastan bir obje seç.</div></div></div>';return;}
+ const bind = o.bound
+   ? '<div class="bindrow"><div class="inp mono">'+o.ref+'</div><button class="bindbtn warn" onclick="unbind()">Çöz</button></div>'
+   : '<div class="bindrow"><div class="inp mono" style="color:var(--fault)">— bağlanmadı</div><button class="bindbtn" onclick="bindObj()">Nokta Bağla</button></div>';
+ const extra = o.main
+   ? '<div class="pf"><label>Fan Kademesi · SAF-SPD</label><div class="seg" style="height:38px">'+['Kapalı','Düşük','Orta','Yüksek'].map(s=>'<button style="height:36px" class="'+(s===fanStage?'on':'')+'" onclick="setStage(\''+s+'\')">'+s+'</button>').join('')+'</div></div><div class="pf"><label>CO Alarm Eşiği · ppm</label><div class="inp">50</div></div>'
+   : '<div class="pf"><label>Değer (canlı)</label><div class="inp">'+(o.val||'—')+(o.unit?' '+o.unit:'')+'</div></div><div class="pf"><label>Yenileme</label><div class="inp">1 sn</div></div>';
+ box.innerHTML=
+  '<div class="propshdr"><span class="pt">'+o.label+'</span><span class="pr">'+(o.bound?o.ref:o.type)+'</span><div class="ptabs"><button class="ptab '+(propsTab==='props'?'on':'')+'" onclick="setTab(\'props\')">Özellikler</button><button class="ptab '+(propsTab==='bind'?'on':'')+'" onclick="setTab(\'bind\')">Bağlantı</button><button class="ptab '+(propsTab==='style'?'on':'')+'" onclick="setTab(\'style\')">Stil</button></div></div>'+
+  '<div class="propsbody">'+
+   (propsTab==='bind'
+     ? '<div class="pf full"><label>Object Reference (nokta bağlama)</label>'+bind+'</div><div class="pf"><label>Öncelik (priority)</label><div class="inp">16</div></div><div class="pf"><label>Veri tipi</label><div class="inp">Analog · °C/%/ppm</div></div>'
+     : propsTab==='style'
+     ? '<div class="pf"><label>Kenarlık</label><div class="inp">1.5px · #E4E9EB</div></div><div class="pf"><label>Köşe</label><div class="inp">10 px</div></div><div class="pf"><label>Yazı</label><div class="inp">Inter · 600</div></div><div class="pf"><label>Renk</label><div class="inp">Accent #2F6FDE</div></div>'
+     : '<div class="pf"><label>Ad</label><div class="inp">'+o.label+'</div></div><div class="pf"><label>Tür</label><div class="inp">'+o.type+'</div></div><div class="pf full"><label>Object Reference</label>'+bind+'</div><div class="pf"><label>Konum X · Y</label><div class="inp mono" id="pfxy">'+Math.round(o.x)+' · '+Math.round(o.y)+'</div></div><div class="pf"><label>Boyut W · H</label><div class="inp mono">'+o.w+' · '+o.h+'</div></div>'+extra)+
+  '</div>';
+}
+function setTab(t){propsTab=t;renderProps();}
+function selectObj(id){selId=id;document.querySelectorAll('.obj').forEach(el=>el.classList.toggle('sel',el.dataset.oid===id));renderProps();}
+function unbind(){const o=objs.find(x=>x.id===selId);if(o){o.bound=false;o.metric=null;o.ref='—';refreshObj(o);renderProps();toast('Nokta bağlantısı çözüldü');}}
+function bindObj(){ openBindModal(); }
+function refreshObj(o){const el=document.querySelector('.obj[data-oid="'+o.id+'"]');if(el)el.innerHTML=objInner(o);}
+function addObject(type,lbl,x,y){
+ oidc++;const id='o'+(1000+oidc);
+ const fan=type==='jetfan'||type==='ahu';
+ const nx=x!=null?Math.max(8,x):(16+(oidc%4)*28);
+ const ny=y!=null?Math.max(8,y):(90+(oidc%4)*28);
+ const o={id,type,label:lbl,ref:'—',val:'',unit:'',x:nx,y:ny,w:fan?176:150,h:fan?148:(type==='trend'?120:96),bound:false};
+ const sug=suggestedRef(type,lbl);
+ if(sug) applyBind(o,sug);
+ objs.push(o);
+ const c=document.getElementById('canvas'); if(!c)return;
+ const d=document.createElement('div');d.className='obj';d.dataset.oid=id;d.style.cssText='left:'+o.x+'px;top:'+o.y+'px;width:'+o.w+'px;height:'+o.h+'px';d.innerHTML=objInner(o);c.appendChild(d);
+ propsTab='props'; selectObj(id);
+ toast(o.bound?(lbl+' eklendi · '+o.ref):(lbl+' eklendi · Bağlantı’dan nokta bağla'));
+}
+
+/* sürükleme */
+let drag=null;
+function wireEditor(){
+ const canvas=document.getElementById('canvas');
+ const dropHost=document.getElementById('twinViewport')||canvas;
+ if(canvas){
+  canvas.addEventListener('pointerdown',e=>{const el=e.target.closest('.obj');if(!el)return;selectObj(el.dataset.oid);const o=objs.find(x=>x.id===el.dataset.oid);drag={el,o,sx:e.clientX,sy:e.clientY,ox:o.x,oy:o.y};el.setPointerCapture(e.pointerId);el.style.cursor='grabbing';});
+  canvas.addEventListener('pointermove',e=>{if(!drag)return;const nx=Math.max(0,drag.ox+(e.clientX-drag.sx)),ny=Math.max(0,drag.oy+(e.clientY-drag.sy));drag.o.x=nx;drag.o.y=ny;drag.el.style.left=nx+'px';drag.el.style.top=ny+'px';const xy=document.getElementById('pfxy');if(xy)xy.textContent=Math.round(nx)+' · '+Math.round(ny);});
+  canvas.addEventListener('pointerup',e=>{if(drag){drag.el.style.cursor='grab';drag=null;}});
+ }
+ document.querySelectorAll('.ptile').forEach(t=>{
+  t.draggable=true;
+  t.addEventListener('click',()=>addObject(t.dataset.add,t.dataset.lbl));
+  t.addEventListener('dragstart',e=>{e.dataTransfer.setData('text/plain',JSON.stringify({type:t.dataset.add,lbl:t.dataset.lbl}));if(canvas)canvas.classList.add('drop-ready');});
+  t.addEventListener('dragend',()=>{if(canvas)canvas.classList.remove('drop-ready');});
+ });
+ if(dropHost){
+  dropHost.addEventListener('dragover',e=>{e.preventDefault();if(canvas)canvas.classList.add('drop-ready');});
+  dropHost.addEventListener('dragleave',e=>{if(e.target===dropHost||e.target===canvas){if(canvas)canvas.classList.remove('drop-ready');}});
+  dropHost.addEventListener('drop',e=>{
+   e.preventDefault(); if(canvas)canvas.classList.remove('drop-ready');
+   let data; try{data=JSON.parse(e.dataTransfer.getData('text/plain')||'{}');}catch(err){return;}
+   if(!data.type)return;
+   const r=dropHost.getBoundingClientRect();
+   addObject(data.type,data.lbl,e.clientX-r.left-80,e.clientY-r.top-50);
+  });
+ }
+ const aiBtn=document.getElementById('aiBtn'),aiPanel=document.getElementById('aiPanel');
+ if(aiBtn)aiBtn.addEventListener('click',()=>{aiPanel.classList.toggle('open');if(aiPanel.classList.contains('open')){const inp=document.getElementById('aiInput');if(inp)inp.focus();}});
+ document.querySelectorAll('.aichip').forEach(c=>c.addEventListener('click',()=>{const inp=document.getElementById('aiInput');if(inp)inp.value=c.textContent;}));
+ const aiSend=document.getElementById('aiSend');
+ if(aiSend)aiSend.addEventListener('click',()=>handleAiSubmit());
+ const aiInput=document.getElementById('aiInput');
+ if(aiInput)aiInput.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();handleAiSubmit();}});
+ const impBtn=document.getElementById('impBtn'); if(impBtn)impBtn.addEventListener('click',openImportModal);
+ const tplMenu=document.getElementById('tplMenu'),tplBtn=document.getElementById('tplBtn'),tplDD=document.getElementById('tplDD');
+ if(tplBtn)tplBtn.addEventListener('click',ev=>{ev.stopPropagation();tplMenu.classList.toggle('open');});
+ if(tplDD)tplDD.addEventListener('click',ev=>{const it=ev.target.closest('[data-tpl]');if(!it)return;insertTemplate(it.dataset.tpl);tplMenu.classList.remove('open');});
+ renderProps();
+}
+
+/* ===== MODAL ALTYAPISI ===== */
+function openModal(html){document.getElementById('modalHost').innerHTML=html;document.getElementById('scrim').classList.add('open');}
+function closeModal(){document.getElementById('scrim').classList.remove('open');document.getElementById('modalHost').innerHTML='';}
+document.getElementById('scrim').addEventListener('click',e=>{if(e.target.id==='scrim')closeModal();});
+
+/* ---- NOKTA BAĞLAMA MODALI ---- */
+/* seçili objenin bağlı olduğu ekipmanın altındaki noktalar (obje-ref havuzu) */
+let pickRef=null;
+function equipPointCatalog(e){
+ if(!e) return [];
+ const tags=e.kind==='jetfan'?[['CO','CO Seviyesi','28 ppm'],['SAF-SPD','Fan Hızı','60 %'],['SAF-STS','Fan Durumu','Çalışıyor']]
+  :e.kind==='fcu'?[['RMTMP','Oda Sıcaklığı','22,4 °C'],['SATMP','Üfleme Sıcaklığı','18,2 °C'],['SAF-SPD','Fan Hızı','65 %'],['CLGVLV','Soğutma Vanası','40 %']]
+  :[['STS','Durum',stName[e.status]||'Normal']];
+ return tags.map(t=>[e.ref+'.'+t[0],t[1]+' · '+t[0],t[2]]);
+}
+function openBindModal(){
+ pickRef=null;
+ const ahu=!!ahuEquipOf(resolve(currentPath));
+ const pool=ahu?ahuPointCatalog():equipPointCatalog(resolve(currentPath).equip);
+ const title=ahu?currentAhuRef()+' — canlı noktalar':'Kullanılabilir noktalar';
+ const rows=pool.map(p=>'<div class="pti" data-ref="'+p[0]+'"><span class="rad"></span><div><div class="pn">'+p[0]+'</div><div class="pd">'+p[1]+'</div></div><span class="pv">'+p[2]+'</span></div>').join('');
+ openModal('<div class="modal"><div class="mhead"><div class="mi">'+icon('cpu',20)+'</div><div><h3>Nokta Bağla</h3><div class="ms">Object Reference · dijital ikiz noktaları</div></div><button class="x" onclick="closeModal()">✕</button></div><div class="mbody"><div class="msearch"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4-4"/></svg><input id="bindSearch" placeholder="CAMPUS.B1.AIR.AHU02… ara"></div><div class="ptree"><div class="ptg">'+title+'</div><div id="ptreeBody">'+rows+'</div></div></div><div class="mfoot"><button class="btn ghost" onclick="closeModal()">Vazgeç</button><button class="btn primary" id="bindConfirm">Bağla</button></div></div>');
+ const body=document.getElementById('ptreeBody');
+ body.addEventListener('click',e=>{const r=e.target.closest('.pti');if(!r)return;body.querySelectorAll('.pti').forEach(x=>x.classList.remove('pick'));r.classList.add('pick');pickRef=r.dataset.ref;});
+ document.getElementById('bindSearch').addEventListener('input',e=>{const q=e.target.value.toLowerCase();body.querySelectorAll('.pti').forEach(x=>x.style.display=x.dataset.ref.toLowerCase().includes(q)?'':'none');});
+ document.getElementById('bindConfirm').addEventListener('click',()=>{
+  if(!pickRef){toast('Önce bir nokta seç');return;}
+  const o=objs.find(x=>x.id===selId);if(o){applyBind(o,pickRef);refreshObj(o);renderProps();}
+  closeModal();toast('Bağlandı → '+pickRef);
+ });
+}
+
+/* ---- EXCEL İÇE AKTARMA MODALI ---- */
+const IMPORTROWS=[
+ ['CAMPUS.B1.FL3.R312.FCU-12','FCU','Fan Coil 12','Eşleşti'],
+ ['CAMPUS.B1.FL3.R312.FCU-12.RMTMP','AI','Oda Sıcaklığı','Yeni'],
+ ['CAMPUS.B1.FL3.R312.FCU-12.SAF-SPD','AO','Fan Hızı','Yeni'],
+ ['CAMPUS.B1.FL3.R312.FCU-12.HTGVLV','AO','Isıtma Vanası','Yeni'],
+ ['CAMPUS.B1.GAR.JF-02.CO','AI','CO Seviyesi','Eşleşti']
+];
+function openImportModal(){
+ const rows=IMPORTROWS.map(r=>'<tr><td class="m">'+r[0]+'</td><td>'+r[1]+'</td><td>'+r[2]+'</td><td class="'+(r[3]==='Yeni'?'newc':'okc')+'">'+r[3]+'</td></tr>').join('');
+ openModal('<div class="modal wide"><div class="mhead"><div class="mi">'+icon('trend',20)+'</div><div><h3>Excel / CSV İçe Aktar</h3><div class="ms">Nokta listesini toplu içeri al — obje ve referanslar otomatik oluşturulur</div></div><button class="x" onclick="closeModal()">✕</button></div><div class="mbody"><div class="dropzone" id="dz">'+icon('image',26)+'<b>Dosyayı buraya bırak</b>.xlsx · .csv — nokta adı, tipi, açıklama sütunları<div class="fake">'+icon('save',14,1.8)+' Dosya seç (demo)</div></div><div style="font-size:11px;font-weight:700;letter-spacing:.06em;color:var(--ink-400);text-transform:uppercase;margin:4px 0 8px">Önizleme · '+IMPORTROWS.length+' satır</div><table class="imptbl"><thead><tr><th>Referans</th><th>Tip</th><th>Açıklama</th><th>Durum</th></tr></thead><tbody>'+rows+'</tbody></table></div><div class="mfoot"><button class="btn ghost" onclick="closeModal()">Vazgeç</button><button class="btn primary" id="impConfirm">'+IMPORTROWS.length+' noktayı içeri al</button></div></div>');
+ document.getElementById('impConfirm').addEventListener('click',()=>{closeModal();toast(IMPORTROWS.length+' nokta içeri alındı (demo)');});
+}
+
+/* ---- HAZIR ŞABLON YERLEŞTİRME ---- */
+const TEMPLATES={
+ ahu:[['ahu','AHU','.SAF-STS','Çalışıyor','',80,60,220,150],['valuebox','Üfleme °C','.SATMP','18,2','°C',330,60,140,92],['valuebox','Isıtma %','.HTGVLV','0','%',330,166,140,92],['gauge','Damper','.OADMP','35','%',490,60,140,92]],
+ fcu:[['fcu','FCU','.SAF-SPD','65','%',80,60,220,150],['valuebox','Oda °C','.RMTMP','22,4','°C',330,60,140,92],['valuebox','Soğutma %','.CLGVLV','40','%',330,166,140,92]],
+ jetfan:[['jetfan','Jet Fan','.SAF-SPD','60','%',80,60,220,150],['valuebox','CO','.CO','28','ppm',330,60,140,92],['gauge','VSD','.SAF-VSD-FLT','Uyarı','',330,166,140,92]]
+};
+function insertTemplate(t){
+ const cur=resolve(currentPath); const base=(cur.equip||pageEquip(cur)).ref;
+ const c=document.getElementById('canvas'); if(!c)return;
+ TEMPLATES[t].forEach(d=>{oidc++;const id='o'+(2000+oidc);const o={id,type:d[0],label:d[1],ref:base+d[2],val:d[3],unit:d[4],x:d[5],y:d[6]+ (t?0:0),w:d[7],h:d[8],bound:true};objs.push(o);const el=document.createElement('div');el.className='obj';el.dataset.oid=id;el.style.cssText='left:'+o.x+'px;top:'+o.y+'px;width:'+o.w+'px;height:'+o.h+'px';el.innerHTML=objInner(o);c.appendChild(el);});
+ toast(t.toUpperCase()+' şablonu yerleştirildi · '+TEMPLATES[t].length+' obje');
+}
+
+/* ===== TOAST ===== */
+let tmo;function toast(msg){const t=document.getElementById('toast');t.innerHTML='<span class="spark">'+icon('spark',14,1.6)+'</span>'+msg;t.classList.add('show');clearTimeout(tmo);tmo=setTimeout(()=>t.classList.remove('show'),2600);}
+
+/* ===== GRAFİK SAYFASI · SAĞ TIK · AI ===== */
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function sleep(ms){return new Promise(r=>setTimeout(r,ms));}
+let ctxGuard=0;
+function hideCtx(){const m=document.getElementById('ctxMenu');if(m)m.classList.remove('open');ctxPath=null;}
+function showCtx(x,y,path){
+ ctxPath=path;
+ ctxGuard=Date.now();
+ const m=document.getElementById('ctxMenu'); if(!m)return;
+ m.classList.add('open');
+ const w=m.offsetWidth,h=m.offsetHeight;
+ m.style.left=Math.max(8,Math.min(x,innerWidth-w-8))+'px';
+ m.style.top=Math.max(8,Math.min(y,innerHeight-h-8))+'px';
+}
+function suggestPageCode(parentPath){
+ const o=resolve(parentPath);
+ if(o.room&&o.room.code) return String(o.room.code).replace(/-/g,'_');
+ return 'AHU_02';
+}
+function suggestModelName(parentPath){
+ const o=resolve(parentPath);
+ if(o.room&&o.room.name) return o.room.name;
+ return 'Air Handling Unit 02';
+}
+function pageHostPath(path){
+ const o=resolve(path);
+ if(o.page) return path.split('/').slice(0,-1).join('/');
+ return path;
+}
+function createGraphicPage(fromPath){
+ const parentPath=pageHostPath(fromPath);
+ pageSeq++;
+ const page={
+  id:'pg'+pageSeq, name:'Yeni sayfa', code:suggestPageCode(parentPath),
+  kind:'page', ready:false, phase:'new', status:'ok',
+  csvName:'AHU_02_points.csv', csvCount:13,
+  modelName:suggestModelName(parentPath), parentPath
+ };
+ if(!graphicPages[parentPath]) graphicPages[parentPath]=[];
+ graphicPages[parentPath].push(page);
+ buildTree();
+ MODE='eng';
+ document.querySelectorAll('#topnav a').forEach(x=>x.classList.toggle('on',x.dataset.mode==='eng'));
+ currentPath=parentPath+'/'+page.id;
+ navigate(currentPath);
+}
+function composePagePrompt(page){
+ return 'Sayfa adını '+page.code+' yap. Ekteki '+page.csvName+' dosyasındaki referansları kullanarak model adı “'+page.modelName+'” olan AHU’dan 3D grafik sayfası üret.';
+}
+function aiAppend(kind,html){
+ const log=document.getElementById('aiLog'); if(!log)return null;
+ const d=document.createElement('div');
+ d.className='ai-msg'+(kind==='bot'?' bot':kind==='think'?' think':kind==='me'?' me':'');
+ d.innerHTML=html;
+ log.appendChild(d);
+ log.scrollTop=log.scrollHeight;
+ return d;
+}
+let typeGen=0;
+function stopTyping(){typeGen++;}
+function typeInto(el,text,ms){
+ const gen=++typeGen;
+ return new Promise(resolve=>{
+  el.value='';
+  let i=0;
+  const t=setInterval(()=>{
+   if(gen!==typeGen){clearInterval(t);resolve();return;}
+   i++;
+   el.value=text.slice(0,i);
+   el.scrollTop=el.scrollHeight;
+   if(i>=text.length){clearInterval(t);resolve();}
+  },ms||16);
+ });
+}
+function openPageAi(page){
+ const panel=document.getElementById('aiPanel');
+ const file=document.getElementById('aiFile');
+ const name=document.getElementById('aiFileName');
+ if(panel){panel.classList.add('open','pageflow');}
+ if(file){file.classList.add('show');file.href='./'+page.csvName;}
+ if(name)name.innerHTML=page.csvName+'<small>CSV eklenti · '+page.csvCount+' nokta</small>';
+}
+async function startAiPageBuild(page){
+ if(aiBusy||!page||page.ready||page.phase!=='new') return;
+ const input=document.getElementById('aiInput');
+ if(!input)return;
+ const pathAt=currentPath;
+ openPageAi(page);
+ aiBusy=true;
+ page.phase='typing';
+ await sleep(320);
+ if(currentPath!==pathAt){aiBusy=false;return;}
+ await typeInto(input, composePagePrompt(page), 15);
+ if(currentPath!==pathAt){aiBusy=false;return;}
+ page.phase='await-enter';
+ aiBusy=false;
+ input.focus();
+}
+async function handleAiSubmit(){
+ const page=resolve(currentPath).page;
+ const input=document.getElementById('aiInput');
+ stopTyping();
+ const v=input?input.value.trim():'';
+ if(!page||page.ready){
+  toast(v?'AI isteği alındı: “'+v.slice(0,40)+(v.length>40?'…':'')+'”':'Ne yapmak istediğini yaz');
+  return;
+ }
+ if(page.phase==='typing' && v && v.includes(page.csvName)){ page.phase='await-enter'; aiBusy=false; }
+ if(aiBusy) return;
+ if(page.phase==='await-enter'){
+  if(!v){toast('Önce komutu yaz');return;}
+  await runAiConfirm(page);
+  return;
+ }
+ if(page.phase==='await-approve'){
+  await runAiBuild(page);
+  return;
+ }
+}
+async function runAiConfirm(page){
+ const input=document.getElementById('aiInput');
+ const pathAt=currentPath;
+ const userText=input.value.trim();
+ aiAppend('me',esc(userText));
+ input.value='';
+ input.disabled=true;
+ aiBusy=true;
+ const think=aiAppend('think','Düşünüyorum…');
+ await sleep(1100);
+ if(currentPath!==pathAt){aiBusy=false;if(input)input.disabled=false;return;}
+ if(think){
+  think.className='ai-msg bot';
+  think.innerHTML='<b>'+esc(page.code)+'</b> sayfasını şöyle üreteceğim:<br><br>1. Sayfa adını <b>'+esc(page.code)+'</b> yapacağım<br>2. <b>'+esc(page.csvName)+'</b> içinden SATMP, HTGVLV, CLGVLV, OADMP ve SAF-SPD referanslarını bağlayacağım<br>3. Model adı <b>'+esc(page.modelName)+'</b> olan AHU 3D ikizini kanvasa yerleştireceğim<br><br>Onaylıyor musun?';
+ }
+ page.phase='await-approve';
+ input.disabled=false;
+ input.focus();
+ await sleep(420);
+ await typeInto(input,'Onaylıyorum',40);
+ await sleep(360);
+ await runAiBuild(page);
+}
+async function runAiBuild(page){
+ if(page.ready) return;
+ const input=document.getElementById('aiInput');
+ const pathAt=currentPath;
+ const confirmTxt=(input&&input.value.trim())||'Onaylıyorum';
+ aiAppend('me',esc(confirmTxt));
+ if(input){input.value='';input.disabled=true;}
+ aiBusy=true;
+ const prog=document.getElementById('aiProg');
+ const bar=document.getElementById('aiBar');
+ const step=document.getElementById('aiStep');
+ if(prog)prog.classList.add('show');
+ const steps=[
+  [10,'Sayfa adı '+page.code+' olarak ayarlanıyor…'],
+  [24,'ahu.glb modeli kanvasa yerleştiriliyor…'],
+  [38,page.csvName+' okunuyor…'],
+  [50,'SATMP · üfleme sıcaklığı bağlanıyor…'],
+  [62,'HTGVLV · ısıtma vanası bağlanıyor…'],
+  [74,'CLGVLV · soğutma vanası bağlanıyor…'],
+  [86,'OADMP · dış hava damperi bağlanıyor…'],
+  [100,'SAF-SPD bağlandı · 3D sayfa üretiliyor…']
+ ];
+ for(let i=0;i<steps.length;i++){
+  if(currentPath!==pathAt){aiBusy=false;if(input)input.disabled=false;return;}
+  if(step)step.textContent=steps[i][1];
+  if(bar)bar.style.width=steps[i][0]+'%';
+  await sleep(480);
+ }
+ const used=pagesUnder(page.parentPath).filter(p=>p!==page&&(p.name===page.code||p.code===page.code)).length;
+ page.name=used?page.code+'_'+(used+1):page.code;
+ page.ready=true;
+ page.phase='done';
+ aiBusy=false;
+ if(input)input.disabled=false;
+ buildTree();
+ navigate(currentPath);
+ toast(page.name+' grafik sayfası üretildi');
+}
+
+/* ===== ROUTER ===== */
+function crumb(path){const o=resolve(path);const parts=[['site',o.site.code,SITE.id]];if(o.group)parts.push(['g',o.group.code,[SITE.id,o.group.id].join('/')]);if(o.floor)parts.push(['f',o.floor.code,[SITE.id,o.group.id,o.floor.id].join('/')]);if(o.room)parts.push(['r',o.room.code,[SITE.id,o.group.id,o.floor.id,o.room.id].join('/')]);if(o.equip)parts.push(['e',o.equip.code,o.page?path.split('/').slice(0,-1).join('/'):path]);if(o.page)parts.push(['p',o.page.name,path]);let c=parts.map((x,i)=>(i?'<span class="sep">/</span>':'')+'<a class="'+(i===parts.length-1?'here':'')+'" data-path="'+x[2]+'">'+x[1]+'</a>').join('');c+='<span class="modetag">'+(MODE==='eng'?'MÜHENDİSLİK':'MONİTÖR')+'</span>';return c;}
+function navigate(path){
+ const raw=resolve(path);
+ let o=raw;
+ if(MODE==='eng'&&!o.equip&&!o.page&&o.room&&o.room.kind==='ahu'){
+  const eq=ahuEquipOf(o); if(eq) o=Object.assign({},o,{equip:eq});
+ }
+ let html;
+ const emptyPage=!!(o.page&&!o.page.ready);
+ const readyPage=!!(o.page&&o.page.ready);
+ const engEquip=((o.equip||readyPage)&&MODE==='eng');
+ const isAhu=!!ahuEquipOf(o)||readyPage;
+ if(window.AHUTwin) window.AHUTwin.unmount();
+ ahuTwinView=!!(engEquip&&isAhu&&!emptyPage);
+ if(o.page){
+  if(MODE==='eng'||emptyPage) html=vEngineer(o, emptyPage);
+  else html=vEquip(Object.assign({},o,{equip:ahuEquipOf(o)||o.equip}));
+ } else if(engEquip)html=vEngineer(o);
+ else if(o.equip)html=vEquip(o);
+ else if(o.room)html=vRoom(o);
+ else if(o.floor)html=vFloor(o);
+ else if(o.group)html=vGroup(o);
+ else html=vSite();
+ const view=document.getElementById('view');
+ view.innerHTML=html;
+ view.classList.toggle('wide', !!(o.page||(engEquip&&isAhu)));
+ document.getElementById('crumbs').innerHTML=crumb(path);
+ document.getElementById('footRef').textContent=o.page?(o.page.name+'.page'):(o.equip?o.equip.ref:(o.room?o.room.ctrl:path.toUpperCase().replace(/\//g,'.')));
+ document.querySelectorAll('.row').forEach(r=>r.classList.remove('sel'));const sel=document.querySelector('.row[data-path="'+path+'"]');if(sel){sel.classList.add('sel');let n=sel.closest('.node');while(n){n.classList.add('open');n=n.parentElement.closest('.node');}sel.scrollIntoView({block:'nearest'});}
+ document.querySelector('.main').scrollTop=0;
+ if(o.page&&(MODE==='eng'||emptyPage)){
+  wireEditor();
+  if(emptyPage){
+   if(o.page.phase==='new') startAiPageBuild(o.page);
+   else {
+    openPageAi(o.page);
+    const input=document.getElementById('aiInput');
+    if(input){
+     if(o.page.phase==='await-approve') input.value='Onaylıyorum';
+     else if(o.page.phase==='await-enter'||o.page.phase==='typing') input.value=composePagePrompt(o.page);
+    }
+   }
+  }
+  if(readyPage&&isAhu){ahuTwinView=true;renderAhuTwinProps();wireAhuView();}
+  return;
+ }
+ if(engEquip)wireEditor();
+ if(isAhu&&(engEquip||MODE==='mon')){
+  if(engEquip){ahuTwinView=true;renderAhuTwinProps();}
+  wireAhuView();
+ }
+}
+function setStage(s){fanStage=s;if(MODE==='eng')renderProps();else navigate(currentPath);}
+function toggleMode(){autoMode=!autoMode;navigate(currentPath);}
+function step(d){sp=Math.max(16,Math.min(30,sp+d));const el=document.getElementById('spVal');if(el)el.textContent=sp.toFixed(1);}
+
+/* ===== OLAYLAR ===== */
+document.getElementById('topnav').addEventListener('click',e=>{const a=e.target.closest('a[data-mode]');if(!a)return;MODE=a.dataset.mode;document.querySelectorAll('#topnav a').forEach(x=>x.classList.toggle('on',x===a));if(!resolve(currentPath).equip&&!resolve(currentPath).page){toast(MODE==='eng'?'Mühendislik modu · bir ekipmana in':'Monitör modu');}navigate(currentPath);});
+document.addEventListener('click',e=>{
+ if(Date.now()-ctxGuard<320) return;
+ if(!e.target.closest('#ctxMenu')) hideCtx();
+ const tw=e.target.closest('.tw');if(tw){const node=tw.closest('.node');if(node&&node.querySelector('.children'))node.classList.toggle('open');return;}
+ const t=e.target.closest('.tree [data-path], .crumbs [data-path], .lrow[data-path], .cell[data-path]');if(!t)return;currentPath=t.dataset.path;navigate(currentPath);
+});
+document.getElementById('tree').addEventListener('contextmenu',e=>{
+ e.preventDefault();
+ e.stopPropagation();
+ const row=e.target.closest('.row[data-path]');
+ if(!row) return;
+ showCtx(e.clientX,e.clientY,row.dataset.path);
+});
+document.getElementById('ctxMenu').addEventListener('click',e=>{
+ e.stopPropagation();
+ const btn=e.target.closest('[data-act]'); if(!btn||!ctxPath)return;
+ const path=ctxPath, act=btn.dataset.act;
+ hideCtx();
+ if(act==='newpage') createGraphicPage(path);
+ else if(act==='open'||act==='props'){ currentPath=path; navigate(currentPath); if(act==='props') toast('Özellikler · '+path); }
+});
+document.addEventListener('keydown',e=>{if(e.key==='Escape') hideCtx();});
+document.addEventListener('click',()=>{const m=document.getElementById('tplMenu');if(m)m.classList.remove('open');});
+
+buildTree();
+MODE='eng';document.querySelectorAll('#topnav a').forEach(x=>x.classList.toggle('on',x.dataset.mode==='eng'));
+navigate(currentPath);
+window.addEventListener('ahu-twin-ready',function(){
+ const o=resolve(currentPath);
+ if(o.page&&!o.page.ready) return;
+ if(ahuEquipOf(o)||(o.equip&&o.equip.kind==='ahu')||(o.page&&o.page.ready)) wireAhuView();
+});
+</script>
+<script type="module" src="./ahu-twin.js"></script>
+</body>
+</html>

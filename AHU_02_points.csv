@@ -1,0 +1,14 @@
+Reference,Type,Description,Unit
+CAMPUS.B1.AIR.AHU02.SAF.SAF-STS,DI,Supply Fan Status,
+CAMPUS.B1.AIR.AHU02.SAF.SAF-SPD,AO,Supply Fan Speed,%
+CAMPUS.B1.AIR.AHU02.SAF.SATMP,AI,Supply Air Temperature,°C
+CAMPUS.B1.AIR.AHU02.SAF.SAT-SP,AO,Supply Air Temperature Setpoint,°C
+CAMPUS.B1.AIR.AHU02.SAF.RMTMP,AI,Room / Ambient Temperature,°C
+CAMPUS.B1.AIR.AHU02.SAF.RMT-SP,AO,Room Temperature Setpoint,°C
+CAMPUS.B1.AIR.AHU02.SAF.OAT,AI,Outside Air Temperature,°C
+CAMPUS.B1.AIR.AHU02.SAF.HTGVLV,AO,Heating Valve Position,%
+CAMPUS.B1.AIR.AHU02.SAF.CLGVLV,AO,Cooling Valve Position,%
+CAMPUS.B1.AIR.AHU02.SAF.OADMP,AO,Outside Air Damper,%
+CAMPUS.B1.AIR.AHU02.SAF.EADMP,AO,Exhaust Air Damper,%
+CAMPUS.B1.AIR.AHU02.SAF.AIRFL,AI,Supply Airflow,m³/h
+CAMPUS.B1.AIR.AHU02.SAF.DSP,AI,Duct Static Pressure,Pa
